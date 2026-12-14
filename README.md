@@ -213,6 +213,23 @@ crankshaft window for the conrod). Sweep-audit it with:
 
 See `analysis/transmission_mounting_v6_9_2.md` for the mounting stations and directions.
 
+### Agglo sovereign press v7 (animated prototype)
+
+`06_Press_Agglo_Souveraine_FreeCAD.py` is a separate animated FreeCAD model of a
+Gabonese hollow concrete block (agglo 400×150×200 mm) pondeuse: current treadle pedal →
+pitman rod → fast flywheel → belt reductions → slow camshaft sequencer → sliding feed
+box with rotating paddles → kneading press head (toggle + eccentric horizontal
+oscillation) → mould lifting for stripping → pallet evacuation. No electric vibrator,
+no cut gears. A 14 s loop (~4.3 blocks/min) shows the full cycle.
+
+```powershell
+# GUI animation
+& "C:\Program Files\FreeCAD 26.3\bin\freecad.exe" 06_Press_Agglo_Souveraine_FreeCAD.py
+
+# Headless validation + STEP/FCStd export (exports/Press_Agglo_Souveraine_v7.*)
+& "C:\Program Files\FreeCAD 26.3\bin\FreeCADCmd.exe" 06_Press_Agglo_Souveraine_FreeCAD.py
+```
+
 ## 6) Typical workflow
 
 1. Define parameters in `configs/machine.yaml`
