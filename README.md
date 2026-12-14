@@ -201,6 +201,18 @@ fitness 1.0; deviation mean 0.24 mm, p95 0.58 mm ≤ 1.0 mm tolerance → pass.
 For a scan captured in a different scale, add `--auto-scale`; if the scan is already
 roughly aligned, drop a 4×4 JSON matrix via `--init-transform`.
 
+### Transmission audit (pedal, gears, flywheel)
+
+The pedal→rod→ratchet→1:8 reducer→eccentric shaft→flywheel drive chain is modelled
+piece-by-piece (keyed pinions/flywheel/ratchet, freewheel ratchet arm, clevis joints,
+crankshaft window for the conrod). Sweep-audit it with:
+
+```powershell
+& "C:\Program Files\FreeCAD 26.3\bin\FreeCADCmd.exe" scripts\audit_transmission_freecad.py
+```
+
+See `analysis/transmission_mounting_v6_9_2.md` for the mounting stations and directions.
+
 ## 6) Typical workflow
 
 1. Define parameters in `configs/machine.yaml`
