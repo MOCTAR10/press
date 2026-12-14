@@ -224,6 +224,22 @@ no cut gears. A 16 s loop shows the full cycle in clearly separated stages: the 
 box front panel and the mould front wall are transparent so the concrete transfer
 (heap lowering into the mould, three layers appearing) is visible at 3.2–5.2 s.
 
+### Agglo origami rollback press v8 (current build)
+
+`07_Press_Agglo_OrigamiRollback_FreeCAD.py` is the simplified rollback: back to the
+origami diamond linkage (v6.9 facets), one long operator lever + node bar driving both
+pistons on a **double mould** (2 hollow blocks 400×150×200 per cycle, inserts
+10/15/20 in `configs/machine.yaml` → `agglo_gabon`), suspended vibrating table with a
+parametric Italvibras **MVSI 15/400-S02** motor (344×167×203 mm, 4,04 kN, 300 W), local
+electric mixer beside it. No gearbox, flywheel, belt drive or slab. 20 s animated
+cycle with transparent mould front wall so the material transfer (3.2–5.2 s, heap
+lowering + three layers appearing) and the vibration phase are visible.
+
+```powershell
+& "C:\Program Files\FreeCAD 26.3\bin\freecad.exe" 07_Press_Agglo_OrigamiRollback_FreeCAD.py
+& "C:\Program Files\FreeCAD 26.3\bin\FreeCADCmd.exe" 07_Press_Agglo_OrigamiRollback_FreeCAD.py
+```
+
 ```powershell
 # GUI animation
 & "C:\Program Files\FreeCAD 26.3\bin\freecad.exe" 06_Press_Agglo_Souveraine_FreeCAD.py

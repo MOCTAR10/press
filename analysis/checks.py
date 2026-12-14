@@ -49,10 +49,34 @@ def check_brick_nominal_dimensions(cfg: dict) -> CheckResult:
     return CheckResult("brick_ars_670_nominal", ok, f"LxWxH={l:.1f}x{w:.1f}x{h:.1f} mm")
 
 
+def check_agglo_gabon(cfg: dict) -> CheckResult:
+    a = cfg.get("agglo_gabon") or {}
+    fmts = a.get("formats_mm") or {}
+    ok = True
+    details = []
+    for name in ("agglo_10", "agglo_15", "agglo_20"):
+        f = fmts.get(name) or {}
+        L, H, E = float(f["length_mm"]), float(f["height_mm"]), float(f["thickness_mm"])
+        cells = int(f["cells"])
+        cx, cy = float(f["cell_x_mm"]), float(f["cell_y_mm"])
+        vol = float(f["concrete_volume_l"])
+        # volume net cohérent : extérieur moins les alvéoles traversantes
+        net = (L * E * H - cells * cx * cy * H) / 1e6
+        good = (L, H) == (400.0, 200.0) and abs(net - vol) < 0.05 and vol > 0
+        ok = ok and good
+        details.append(f"{name}: {vol:.2f}L(net {net:.2f})")
+    dosage = a.get("dosage_cible") or {}
+    ok = ok and float(dosage.get("ciment_max_kg_par_bloc_15", 99)) <= 1.4
+    qualite = a.get("qualite") or {}
+    ok = ok and float(qualite.get("resistance_min_MPa_28j", 0)) >= 3.0
+    return CheckResult("agglo_gabon_formats", ok, "; ".join(details))
+
+
 def run_basic_checks(config_path: str | Path = "configs/machine.yaml") -> list[CheckResult]:
     cfg = load_machine_config(config_path)
     return [
         check_units_mm(cfg),
         check_brick_nominal_dimensions(cfg),
         check_arm_geometry(cfg),
+        check_agglo_gabon(cfg),
     ]
