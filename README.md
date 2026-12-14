@@ -158,12 +158,50 @@ Key modules:
 - `vision/calibration.py` — checkerboard, known-rectangle and two-point scale; anisotropy check
 - `vision/inspect_part.py` — rotated-contour measurement, nominal comparison, overlay
 - `vision/synthetic.py` — ground-truth scene generators (both workflows)
-- `vision/scan_compare_example.py` — Open3D ICP for scan-vs-mesh comparison (later step)
+- `vision/scan_compare.py` — Open3D ICP scan-vs-CAD comparison (see §5); `vision/scan_compare_example.py` is the original minimal starter
 
 Both synthetic demos measure the ARS 670 brick **295.0 × 140.0 mm** exactly; the
 checkerboard chain has 0.00003 % scale error, the A4 chain is exact at 4 px/mm.
 
-## 5) Typical workflow
+## 5) 3D scan vs CAD comparison (Open3D ICP)
+
+A scan (`.ply` / `.pcd` / `.xyz` point cloud, in mm) is registered onto the CAD mesh
+with ICP, then per-point deviations to the CAD surface are reported in mm.
+
+```powershell
+# 1) Export CAD meshes from FreeCAD (Open3D cannot read STEP)
+& "C:\Program Files\FreeCAD 26.3\bin\FreeCADCmd.exe" scripts\export_cad_mesh_freecad.py
+#    -> exports/Press_Lego_v6_9_mesh.stl  (full assembly)
+#    -> exports/Brique_ARS670_mesh.stl   (single brick)
+
+# 2) Verify without a scanner: synthetic scan with a known transform + 0.3 mm noise
+.\.venv\Scripts\python scripts\run_scan_compare_demo.py
+
+# 3) Real scan
+.\.venv\Scripts\python scripts\compare_scan_to_cad.py --scan data\scans\brick.ply --cad exports\Brique_ARS670_mesh.stl --tolerance-mm 1.0
+```
+
+How it works (`vision/scan_compare.py`):
+1. Remove statistical outliers, voxel-downsample (1 mm), estimate normals.
+2. Sample the CAD mesh uniformly; centre-align, then coarse point-to-point ICP
+   (5 mm correspondences) followed by fine point-to-plane ICP (2 mm).
+3. Deviations are computed **exactly point-to-mesh** (Open3D raycasting), not to the
+   sampled points — sampled distances are inflated by the sample spacing
+   (0.58 mm mean vs 0.24 mm exact on the brick demo).
+4. Pass/fail: the p95 deviation must be ≤ the tolerance.
+
+Outputs (local/gitignored):
+- `data/scans/synthetic_brick.ply` — synthetic scan (known transform, σ = 0.3 mm noise)
+- `exports/scan_brick_aligned.ply` — scan aligned on the CAD, coloured by deviation
+- `exports/scan_compare_projection.png` — top/front deviation map (green = ok, red = off)
+- `exports/scan_compare_report.json` — ICP fitness/RMSE, mean/median/p95/max, % under tol.
+
+Demo result: the known transform (3° rotation, +12/−8/+5 mm) is recovered with ICP
+fitness 1.0; deviation mean 0.24 mm, p95 0.58 mm ≤ 1.0 mm tolerance → pass.
+For a scan captured in a different scale, add `--auto-scale`; if the scan is already
+roughly aligned, drop a 4×4 JSON matrix via `--init-transform`.
+
+## 6) Typical workflow
 
 1. Define parameters in `configs/machine.yaml`
 2. Generate/update CAD (FreeCAD macro or CadQuery/build123d script)
