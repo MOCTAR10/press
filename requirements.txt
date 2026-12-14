@@ -1,0 +1,20 @@
+# Core
+numpy>=1.26
+scipy>=1.11
+pyyaml>=6.0
+pydantic>=2.6
+rich>=13.7
+
+# Computer vision / imaging
+opencv-python>=4.9
+scikit-image>=0.22
+pillow>=10.2
+
+# 3D / point cloud / mesh
+open3d>=0.18
+trimesh>=4.0
+numpy-stl>=3.1
+
+# Plotting / reporting
+matplotlib>=3.8
+pandas>=2.2

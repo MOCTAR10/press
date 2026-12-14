@@ -1,0 +1,31 @@
+# Machine / part parameters (mm)
+project:
+  name: press-lego-v6-9
+  units: mm
+
+brick_ars_670:
+  length: 295.0
+  width: 140.0
+  height: 95.0
+  tenon_height: 12.0
+  tenon_radius_base: 38.0
+  tenon_radius_top: 35.45
+  channel_radius: 21.0
+
+mechanism:
+  arm_length: 160.0
+  angle_lock_deg: 2.50
+  angle_open_r_deg: 31.07
+  angle_eject_r_deg: 22.60
+  angle_retract_l_deg: 57.00
+  eccentric_radius: 37.80
+  conrod_length: 175.0
+
+manufacturing:
+  default_clearance_mm: 0.20
+  print_shrinkage_pct: 0.0
+  machining_tolerance_mm: 0.10
+
+vision:
+  pixel_to_mm: null   # set after calibration
+  min_confidence: 0.8

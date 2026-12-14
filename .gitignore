@@ -1,0 +1,26 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Project data/outputs
+exports/*
+!exports/.gitkeep
+data/images/*
+data/scans/*
+!data/images/.gitkeep
+!data/scans/.gitkeep
+
+# Local env
+.env
+configs/vision.yaml

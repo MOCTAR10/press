@@ -1,0 +1,5 @@
+# Optional code-first CAD toolchains (install as needed)
+# cadquery>=2.4
+# build123d>=0.7
+# ocp-vscode>=2.5
+# pythonocc-core (prefer conda for OCC bindings on Windows)

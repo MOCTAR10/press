@@ -1,0 +1,15 @@
+# Example vision calibration/config (copy to configs/vision.yaml)
+camera:
+  image_width_px: 1920
+  image_height_px: 1080
+  # Use a known reference (ruler/marker) to compute scale
+  pixel_to_mm: 0.0500
+
+measurement:
+  edge_low_threshold: 50
+  edge_high_threshold: 150
+  blur_kernel: 5
+
+inspection:
+  max_dimension_error_mm: 0.30
+  max_alignment_error_mm: 0.50
