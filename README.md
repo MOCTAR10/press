@@ -94,14 +94,36 @@ Installed via `requirements-cad.txt` (optional, choose what fits your workflow):
 pip install -r requirements-cad.txt
 ```
 
-## 4) Computer vision stack
+## 4) Computer vision: calibrated mm measurement
 
-`requirements.txt` includes OpenCV + NumPy + Open3D/scikit-image utilities for:
-- calibrated measurement from images
-- edge/contour inspection and defect detection
-- point-cloud alignment / CAD-vs-scan comparison
+The pipeline is checkerboard-based: print a target with a known square size (e.g. 25 mm),
+place it next to the part in the same plane, then measure in millimetres.
 
-See `vision/measure_example.py` and `vision/scan_compare_example.py`.
+```powershell
+# 1) Verify the whole chain on a synthetic calibrated scene (no photo needed)
+.\.venv\Scripts\python scripts\run_vision_demo.py
+
+# 2) Real photo: calibrate (writes configs/vision.yaml)
+.\.venv\Scripts\python -c "import cv2; from vision.calibration import estimate_scale_from_checkerboard, save_calibration; from pathlib import Path; img=cv2.imread('data/images/part.jpg'); cal=estimate_scale_from_checkerboard(img, pattern=(7,5), square_mm=25.0); save_calibration(Path('configs/vision.yaml'), cal, (img.shape[1],img.shape[0])); print(cal['pixel_to_mm'])"
+
+# 3) Measure the part against the CAD nominal dimensions
+.\.venv\Scripts\python vision\inspect_part.py --image data/images/part.jpg --part brick_ars_670 --tolerance-mm 0.5
+```
+
+Outputs (local/gitignored):
+- `data/images/synthetic_brick.png` — synthetic verification scene
+- `configs/vision.yaml` — saved px/mm calibration
+- `exports/vision_report.json` — measured mm, error vs nominal, pass/fail
+- `exports/vision_overlay.png` — annotated measurement image
+
+Key modules:
+- `vision/calibration.py` — checkerboard corner detection, isotropic px/mm scale, anisotropy check
+- `vision/inspect_part.py` — rotated-contour measurement, nominal comparison, overlay
+- `vision/synthetic.py` — ground-truth scene generator
+- `vision/scan_compare_example.py` — Open3D ICP for scan-vs-mesh comparison (later step)
+
+The demo currently measures the ARS 670 brick **295.0 × 140.0 mm** exactly on the
+synthetic scene (scale error 0.00003 %, anisotropy 0.000002 %).
 
 ## 5) Typical workflow
 

@@ -1,15 +1,27 @@
-# Example vision calibration/config (copy to configs/vision.yaml)
-camera:
-  image_width_px: 1920
-  image_height_px: 1080
-  # Use a known reference (ruler/marker) to compute scale
-  pixel_to_mm: 0.0500
+# Example vision config (copy to configs/vision.yaml — that file is local/gitignored)
+# Generated automatically by scripts/run_vision_demo.py or via
+# vision.calibration.estimate_scale_from_checkerboard().
+calibration:
+  pixel_to_mm: 0.3571429739969555
+  px_per_mm: 2.799999796851
+  pixel_to_mm_x: 0.3571429739969555
+  pixel_to_mm_y: 0.3571429739969555
+  anisotropy_pct: 0.0000015
+  pitch_x_px: 70.0
+  pitch_y_px: 70.0
+  square_mm: 25.0
+  pattern: [7, 5]
+  # corners_px omitted here for readability; present in the generated file
+
+image_size: [1920, 1080]
 
 measurement:
-  edge_low_threshold: 50
-  edge_high_threshold: 150
+  part: brick_ars_670
+  min_area_px: 500
   blur_kernel: 5
+  pixel_center_correction: 1.0
+  tolerance_mm: 0.5
 
 inspection:
-  max_dimension_error_mm: 0.30
-  max_alignment_error_mm: 0.50
+  max_dimension_error_mm: 0.5
+  max_alignment_error_mm: 0.5
