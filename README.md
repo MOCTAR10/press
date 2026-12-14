@@ -220,7 +220,9 @@ Gabonese hollow concrete block (agglo 400×150×200 mm) pondeuse: current treadl
 pitman rod → fast flywheel → belt reductions → slow camshaft sequencer → sliding feed
 box with rotating paddles → kneading press head (toggle + eccentric horizontal
 oscillation) → mould lifting for stripping → pallet evacuation. No electric vibrator,
-no cut gears. A 14 s loop (~4.3 blocks/min) shows the full cycle.
+no cut gears. A 16 s loop shows the full cycle in clearly separated stages: the feed
+box front panel and the mould front wall are transparent so the concrete transfer
+(heap lowering into the mould, three layers appearing) is visible at 3.2–5.2 s.
 
 ```powershell
 # GUI animation

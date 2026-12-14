@@ -53,7 +53,7 @@ NO_EXPORT = os.environ.get("PRESS_AGGLO_NO_EXPORT", "0").strip().lower() in ("1"
 ANIMATE = os.environ.get("PRESS_AGGLO_ANIMATE", "1").strip().lower() not in ("0", "false", "no", "off")
 os.makedirs(os.path.dirname(STEP_OUT), exist_ok=True)
 
-CYCLE_S = 14.0
+CYCLE_S = 16.0
 
 # ------------------------- helpers -------------------------
 
@@ -205,6 +205,10 @@ for sx in (-300, 300):
 # guides des suiveurs de came
 for cx in (-250, 0, 250):
     P.append(B(54, 54, 84, cx - 27, -277, 1000))
+# appuis du moule quand la palette est absente (échange en bout de cycle)
+for sx in (-215, 215):
+    for sy in (-80, 80):
+        P.append(B(130, 44, 25, sx - 65, sy - 22, 400))
 # bâti en composé (pas de fusion booléenne de dizaines de pièces qui se
 # chevauchent : la fusion OCC produisait une forme invalide)
 frame_obj = add_part("Frame_Static", Part.makeCompound(P), color=(0.16, 0.19, 0.23))
@@ -228,19 +232,21 @@ for xc in CORE_XS:
     block_shape = block_shape.cut(B(85, 95, 230, xc - 42.5, -47.5, -15))
 block_obj = add_part("Agglo_Final_15cm", block_shape, pos=(0, 0, 425), color=(0.78, 0.78, 0.76))
 
-fill_obj = add_part("Beton_Frais_DansMoule", B(394, 144, 200, -197, -72, 0), pos=(0, 0, 425), color=(0.45, 0.44, 0.42))
+# béton frais en 3 couches visibles successivement pendant le transfert
+fill_layers = []
+for i in range(3):
+    fill_layers.append(add_part(f"Beton_Frais_Couche{i+1}", B(394, 144, 67, -197, -72, 0),
+                                 pos=(0, 0, 425 + i * 67), color=(0.48, 0.45, 0.40)))
 
 # ------------------------- mould (lifted for stripping) -------------------------
 M = []
-for sgn in (1, -1):
-    M.append(B(430, 10, 210, -215, sgn * 80 - 5, 0))
+M.append(B(430, 10, 210, -215, -85, 0))  # paroi arrière (la paroi avant est transparente, séparée)
 for sgn in (1, -1):
     M.append(B(10, 150, 210, sgn * 210 - 5, -75, 0))
 for sx in (-215, 215):
     for sy in (-80, 80):
         M.append(B(36, 36, 240, sx - 18, sy - 18, 0))
-for sgn in (1, -1):
-    M.append(B(460, 26, 20, -230, sgn * 87 - 13, 210))
+M.append(B(460, 26, 20, -230, -100, 210))
 for sgn in (1, -1):
     M.append(B(26, 190, 20, sgn * 220 - 13, -95, 210))
 for sx in (-250, 250):
@@ -248,6 +254,10 @@ for sx in (-250, 250):
         M.append(B(46, 30, 24, sx - 23, sy - 15, 196))
         M.append(C(12, 320, sx, sy, 210))
 mould_obj = add_part("Moule_Agglo_Souleve", fuse(M), pos=(0, 0, 425), color=(0.25, 0.42, 0.62))
+# paroi avant transparente : on voit le béton et les noyaux pendant le remplissage et le pressage
+mould_front = add_part("Moule_Front_Transparent",
+                       fuse([B(430, 10, 210, -215, 75, 0), B(460, 26, 20, -230, 74, 210)]),
+                       pos=(0, 0, 425), color=(0.55, 0.75, 0.95), transp=68)
 
 core_objs = []
 for i, xc in enumerate(CORE_XS):
@@ -265,12 +275,10 @@ guide_sleeves = add_part("Guides_Levage_Moule", fuse(GS), color=(0.30, 0.33, 0.3
 
 # ------------------------- feed box -------------------------
 FB = []
-for sgn in (1, -1):
-    FB.append(B(460, 12, 150, -230, sgn * 95 - 6, 0))
+FB.append(B(460, 12, 150, -230, -101, 0))  # panneau arrière (l'avant est transparent, séparé)
 for sgn in (1, -1):
     FB.append(B(12, 202, 150, sgn * 224 - 6, -101, 0))
-for sgn in (1, -1):
-    FB.append(B(484, 26, 18, -242, sgn * 104 - 13, 150))
+FB.append(B(484, 26, 18, -242, -117, 150))
 for sx in (-190, 190):
     for sgn in (1, -1):
         yb = 101 if sgn > 0 else -211
@@ -278,6 +286,11 @@ for sx in (-190, 190):
 for sy in (-95, 95):
     FB.append(B(36, 20, 44, -18, sy - 10, 58))
 feedbox_obj = add_part("Boite_Alimentation", fuse(FB), pos=(560, 0, 640), color=(0.92, 0.68, 0.12))
+# panneau avant de la boîte transparent : on voit le béton et les palettes dedans
+feed_front = fuse([B(460, 12, 150, -230, 89, 0), B(484, 26, 18, -242, 91, 150),
+                   B(30, 110, 34, -205, 101, 38), B(30, 110, 34, 175, 101, 38)])
+feed_front_obj = add_part("Boite_Front_Transparent", feed_front, pos=(560, 0, 640),
+                          color=(0.95, 0.82, 0.45), transp=55)
 
 heap_obj = add_part("Beton_DansBoite", B(400, 160, 55, -200, -80, 0), pos=(560, 0, 735), color=(0.50, 0.47, 0.43))
 
@@ -303,6 +316,7 @@ for sx in (-190, 190):
 CH = [B(780, 320, 70, -390, -160, 70),
       B(54, 540, 50, -367, -270, 85), B(54, 540, 50, 313, -270, 85),
       B(190, 92, 104, -95, 168, 108),
+      B(12, 16, 32, -6, 116, 44),
       C(12, 34, 0, 252, 150, 0, 1, 0)]
 for sx in (-340, 340):
     for sy in (-230, 230):
@@ -316,13 +330,13 @@ PL = [B(440, 190, 28, -220, -95, 0),
 for sx in (-180, 180):
     for sy in (-60, 60):
         PL.append(C(11, 112, sx, sy, 50))
-slot_arm = B(120, 190, 62, -60, 95, 119).cut(B(78, 116, 44, -39, 190, 128))
+slot_arm = B(120, 190, 64, -60, 95, 119).cut(B(80, 116, 54, -40, 190, 123))
 PL.append(slot_arm)
 platen_obj = add_part("Plateau_Malaxeur", fuse(PL), pos=(0, 0, 850), color=(0.32, 0.36, 0.42))
 
-disc_shape = fuse([C(34, 22, 0, -11, 0, 0, 1, 0),
+disc_shape = fuse([C(38, 22, 0, -11, 0, 0, 1, 0),
                    C(11, 36, 0, -18, 0, 0, 1, 0),
-                   C(7, 72, 0, -20, 12, 0, 1, 0)])
+                   C(8, 72, 0, -20, 20, 0, 1, 0)])
 disc_obj = add_part("Disque_Excentrique_Malaxage", disc_shape, pos=(0, 270, 1000), color=(0.85, 0.62, 0.10))
 
 # genouillères (toggle) avant/arrière à droite
@@ -338,6 +352,10 @@ for sgn in (1, -1):
     toggle_up.append(add_part(f"Bras_Genouillere_Haut_{tag}", arm_shape, color=(0.78, 0.38, 0.09)))
     knee_pins.append(add_part(f"Axe_Genouillere_{tag}", C(14, 56, 0, -28, 0, 0, 1, 0), color=(0.55, 0.58, 0.62)))
 tie_rod = add_part("Barre_Liaison_Genouilleres", C(11, 570, 0, -285, 0, 0, 1, 0), color=(0.45, 0.48, 0.52))
+
+# repère rouge sur le plateau + voyant de phase (lisibilité de l'animation)
+knead_marker = add_part("Repere_Malaxage_Rouge", B(36, 12, 22, -18, -6, 0), color=(0.95, 0.12, 0.10))
+beacon_obj = add_part("Voyant_Phase", C(19, 34, 0, 0, 0), pos=(-460, 300, 1162), color=(0.95, 0.55, 0.0))
 
 # ------------------------- shafts, pulleys, flywheel, cams -------------------------
 
@@ -437,19 +455,35 @@ def circle_pick(cx1, cy1, r1, cx2, cy2, r2, refx, refy):
 
 
 # ------------------------- kinematics -------------------------
-FEED_KEYS = [(0, 560), (1.0, 560), (2.4, 0), (3.6, -560), (8.8, -560), (10.4, 560), (14, 560)]
-HEAD_KEYS = [(0, 850), (4.2, 850), (5.0, 690), (7.4, 652), (8.0, 626), (8.8, 626), (9.6, 850), (14, 850)]
-LIFT_KEYS = [(0, 0), (9.6, 0), (11.2, 230), (12.6, 230), (13.4, 0), (14, 0)]
+# Chronologie lisible (cycle 16 s, étapes séquentielles sans chevauchement) :
+#  0.0-1.2  palette en place (déjà centrée en début de cycle)
+#  1.2-3.2  boîte d'alimentation : droite -> centre (béton visible dedans)
+#  3.2-5.2  TRANSFERT : le béton descend de la boîte, les couches apparaissent
+#  5.2-6.2  boîte vide : centre -> gauche
+#  6.2-7.4  la tête descend jusqu'au béton
+#  7.4-9.4  malaxage (va-et-vient) + pressage progressif
+#  9.4-10.4 pressage final bloqué (maintien)
+# 10.4-11.4 tête remonte
+# 11.4-12.8 levage du moule (démoulage)
+# 12.8-13.6 palette + bloc sortent par l'avant
+# 13.6-14.4 moule redescend
+# 14.4-15.6 palette vide entre par l'arrière + boîte revient à droite
+# 15.6-16  pause de fin de cycle
+FEED_KEYS = [(0, 560), (1.2, 560), (3.2, 0), (5.2, 0), (6.2, -560), (14.4, -560), (15.8, 560), (16, 560)]
+HEAD_KEYS = [(0, 850), (6.2, 850), (7.4, 630), (9.4, 626), (10.4, 626), (11.4, 850), (16, 850)]
+LIFT_KEYS = [(0, 0), (11.4, 0), (12.8, 230), (13.6, 230), (14.4, 0), (16, 0)]
 
 
 def pallet_y(t):
-    if t < 11.2:
+    if t < 12.8:
         return 0.0
-    if t < 12.4:
-        return 650.0 * smooth((t - 11.2) / 1.2)
-    if t < 13.0:
+    if t < 13.6:
+        return 650.0 * smooth((t - 12.8) / 0.8)
+    if t < 14.4:
         return 650.0
-    return -650.0 + 650.0 * smooth((t - 13.0) / 1.0)
+    if t < 15.6:
+        return -650.0 + 650.0 * smooth((t - 14.4) / 1.2)
+    return 0.0
 
 
 def place_agglo(t):
@@ -465,19 +499,27 @@ def place_agglo(t):
 
     # --- moule, noyaux, palette, bloc ---
     place(mould_obj, 0, 0, 425 + lift)
+    place(mould_front, 0, 0, 425 + lift)
     for i, xc in enumerate(CORE_XS):
         place(core_objs[i], 0, 0, 425 + lift)
     place(pallet_obj, 0, p_y, 400)
     place(block_obj, 0, p_y, 425)
-    place(fill_obj, 0, 0, 425)
-    set_vis(fill_obj, 2.4 <= t < 9.6)
-    set_vis(block_obj, t >= 9.6)
+    # couches de béton frais : elles apparaissent pendant le transfert (3.2-5.2 s)
+    transfer = smooth((t - 3.2) / 2.0) if 3.2 <= t < 5.2 else (1.0 if t >= 5.2 else 0.0)
+    for i, layer in enumerate(fill_layers):
+        place(layer, 0, 0, 425 + i * 67)
+        set_vis(layer, transfer > (0.03 + i * 0.33) and t < 11.4)
+    set_vis(block_obj, t >= 11.4)
 
     # --- boîte d'alimentation + palettes + roues ---
     place(feedbox_obj, feed_x, 0, 640)
-    place(heap_obj, feed_x, 0, 735)
-    set_vis(heap_obj, t < 2.4 or t >= 10.4)
-    place(paddle_obj, feed_x, 0, 720, axis=(0, 1, 0), deg=-(feed_x / 50.0) * 57.2958)
+    place(feed_front_obj, feed_x, 0, 640)
+    # le tas de béton suit la boîte, puis descend dans le moule pendant le transfert
+    heap_z = 735.0 - 165.0 * transfer if t < 5.2 else 735.0
+    place(heap_obj, feed_x, 0, heap_z)
+    set_vis(heap_obj, t < 5.2 or t >= 15.0)
+    paddle_deg = -(feed_x / 50.0) * 57.2958 + 720.0 * transfer
+    place(paddle_obj, feed_x, 0, 720, axis=(0, 1, 0), deg=paddle_deg)
     wheel_deg = -(feed_x / 35.0) * 57.2958
     wi = 0
     for sx in (-190, 190):
@@ -485,17 +527,30 @@ def place_agglo(t):
             place(wheel_objs[wi], feed_x + sx, sy, 690, axis=(0, 1, 0), deg=wheel_deg)
             wi += 1
 
-    # --- tête : course verticale (+ malaxage horizontal sur le plateau) ---
-    if t < 5.0:
+    # --- tête : descente, malaxage horizontal visible, pressage final ---
+    if t < 7.4:
         disc_deg = 0.0
-    elif t < 7.4:
-        disc_deg = 1080.0 * smooth((t - 5.0) / 2.4)
+    elif t < 9.4:
+        disc_deg = 1080.0 * smooth((t - 7.4) / 2.0)
     else:
         disc_deg = 1080.0
-    knead_x = 12.0 * math.sin(math.radians(disc_deg)) if 5.0 <= t < 7.4 else 0.0
+    knead_x = 20.0 * math.sin(math.radians(disc_deg)) if 7.4 <= t < 9.4 else 0.0
     place(crosshead_obj, 0, 0, head_bottom)
     place(platen_obj, knead_x, 0, head_bottom)
     place(disc_obj, 0, 270, head_bottom + 150, axis=(0, 1, 0), deg=disc_deg)
+    place(knead_marker, knead_x, 112, head_bottom + 28)
+    # voyant de phase : orange = remplissage/transfert, rouge = malaxage/pressage, vert = démoulage
+    try:
+        bvo = getattr(beacon_obj, "ViewObject", None)
+        if bvo is not None:
+            if t < 6.2:
+                bvo.ShapeColor = (0.95, 0.55, 0.0)
+            elif t < 10.4:
+                bvo.ShapeColor = (0.92, 0.12, 0.08)
+            else:
+                bvo.ShapeColor = (0.15, 0.75, 0.25)
+    except Exception:
+        pass
 
     # --- genouillères (bras latéraux pilotés par la hauteur de tête) ---
     lug_z = head_bottom + 160.0
@@ -544,7 +599,7 @@ def place_agglo(t):
 # ------------------------- main -------------------------
 
 def main():
-    place_agglo(5.6)  # pose de départ : malaxage en cours, bien visible
+    place_agglo(4.2)  # pose de départ : transfert de matière en cours, bien visible
     doc.recompute()
     valid = sum(1 for o in objs if hasattr(o, "Shape") and not o.Shape.isNull() and o.Shape.isValid())
     print(f"AGGLO v7: {len(objs)} objets, {valid} valides")
@@ -571,7 +626,7 @@ def main():
                 pass
 
         QtCore.QTimer.singleShot(1200, _fit_view)
-        state = {"t": 5.6}
+        state = {"t": 4.2}
 
         def step():
             try:
