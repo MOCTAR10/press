@@ -24,3 +24,4 @@ data/scans/*
 # Local env
 .env
 configs/vision.yaml
+configs/vision_demo*.yaml

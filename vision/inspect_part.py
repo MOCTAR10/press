@@ -36,23 +36,44 @@ def measure_largest_part(
     blur_kernel: int = 5,
     min_area_px: float = 500.0,
     pixel_center_correction: float = 1.0,
+    threshold: float | None = None,
+    aspect_ratio: float | None = None,
+    aspect_tolerance: float = 0.15,
 ) -> dict:
     """Return the largest dark contour's rotated rectangle in mm.
 
     OpenCV contours follow pixel centres, so a 826 px wide shape measures
     825 px. ``pixel_center_correction`` converts centre-to-centre distance to
     true pixel extent (edge-to-edge).
+
+    ``aspect_ratio`` filters contours by long/short side ratio (useful when a
+    scale reference is present in the same photo). ``threshold`` (0..255)
+    overrides Otsu to isolate the part by brightness.
     """
     if image is None:
         raise ValueError("Empty image")
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
     gray = cv2.GaussianBlur(gray, (blur_kernel, blur_kernel), 0)
-    _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    if threshold is None:
+        _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    else:
+        _, mask = cv2.threshold(gray, float(threshold), 255, cv2.THRESH_BINARY_INV)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     usable = [c for c in contours if cv2.contourArea(c) >= min_area_px]
+    if aspect_ratio is not None:
+        target = float(aspect_ratio)
+        filtered = []
+        for c in usable:
+            w, h = cv2.minAreaRect(c)[1]
+            if min(w, h) <= 0:
+                continue
+            ratio = max(w, h) / min(w, h)
+            if abs(ratio / target - 1.0) <= aspect_tolerance:
+                filtered.append(c)
+        usable = filtered
     if not usable:
-        raise RuntimeError("No usable contour found. Check lighting/threshold/min_area_px.")
+        raise RuntimeError("No usable contour found. Check lighting/threshold/min_area_px/aspect_ratio.")
 
     cnt = max(usable, key=cv2.contourArea)
     rect = cv2.minAreaRect(cnt)
@@ -115,6 +136,11 @@ def main() -> None:
     parser.add_argument("--part", default="brick_ars_670")
     parser.add_argument("--machine-config", type=Path, default=ROOT / "configs" / "machine.yaml")
     parser.add_argument("--tolerance-mm", type=float, default=0.5)
+    parser.add_argument("--threshold", type=float, default=None,
+                        help="Gray threshold 0..255 instead of Otsu (isolate the part).")
+    parser.add_argument("--aspect-ratio", type=float, default=None,
+                        help="Long/short side ratio used to select the part contour.")
+    parser.add_argument("--aspect-tolerance", type=float, default=0.15)
     parser.add_argument("--report", type=Path, default=ROOT / "exports" / "vision_report.json")
     parser.add_argument("--overlay", type=Path, default=ROOT / "exports" / "vision_overlay.png")
     args = parser.parse_args()
@@ -125,7 +151,10 @@ def main() -> None:
     cal = yaml.safe_load(args.calibration.read_text(encoding="utf-8"))
     pixel_to_mm = float(cal["calibration"]["pixel_to_mm"])
 
-    measured = measure_largest_part(image, pixel_to_mm)
+    measured = measure_largest_part(
+        image, pixel_to_mm, threshold=args.threshold,
+        aspect_ratio=args.aspect_ratio, aspect_tolerance=args.aspect_tolerance,
+    )
     nominal = load_nominal(args.part, args.machine_config)
     comparison = compare_to_nominal(measured["measured_mm"], nominal, args.tolerance_mm)
     report = {

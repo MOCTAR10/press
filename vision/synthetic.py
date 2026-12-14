@@ -54,3 +54,49 @@ def make_synthetic_scene(
         "brick_px": {"x": px_x, "y": px_y, "w": px_w, "h": px_h},
         "brick_mm": {"length": px_w * scale, "width": px_h * scale},
     }
+
+
+def make_reference_scene(
+    reference_path,
+    part_path,
+    px_per_mm: float = 4.0,
+    reference_mm=(297.0, 210.0),
+    brick_length_mm: float = 295.0,
+    brick_width_mm: float = 140.0,
+    image_size=(1400, 1000),
+) -> dict:
+    """Write two synthetic photos for the printer-free calibration workflow.
+
+    ``reference_path`` shows a black A4 rectangle on white (used to calibrate),
+    ``part_path`` shows the black ARS 670 brick on white (used to measure).
+    With 4 px/mm both rectangles have exact integer pixel sizes, so the
+    calibration and measurement chain can be checked to sub-0.01 mm.
+
+    This models the real workflow: one photo of a known reference object and
+    one photo of the part, both taken in the same plane with the same camera.
+    """
+    width, height = image_size
+    scale = 1.0 / float(px_per_mm)  # mm per pixel
+
+    rw = int(round(float(reference_mm[0]) * px_per_mm))
+    rh = int(round(float(reference_mm[1]) * px_per_mm))
+    ref = np.full((height, width, 3), 255, dtype=np.uint8)
+    cv2.rectangle(ref, (60, 60), (60 + rw - 1, 60 + rh - 1), (0, 0, 0), -1)
+
+    pw = int(round(float(brick_length_mm) * px_per_mm))
+    ph = int(round(float(brick_width_mm) * px_per_mm))
+    part = np.full((height, width, 3), 255, dtype=np.uint8)
+    cv2.rectangle(part, (90, 150), (90 + pw - 1, 150 + ph - 1), (0, 0, 0), -1)
+
+    cv2.imwrite(str(reference_path), ref)
+    cv2.imwrite(str(part_path), part)
+    return {
+        "reference_path": str(reference_path),
+        "part_path": str(part_path),
+        "image_size_px": [width, height],
+        "pixel_to_mm": scale,
+        "reference_mm": {"width": float(reference_mm[0]), "height": float(reference_mm[1])},
+        "reference_px": {"w": rw, "h": rh},
+        "brick_px": {"w": pw, "h": ph},
+        "brick_mm": {"length": pw * scale, "width": ph * scale},
+    }

@@ -96,34 +96,72 @@ pip install -r requirements-cad.txt
 
 ## 4) Computer vision: calibrated mm measurement
 
-The pipeline is checkerboard-based: print a target with a known square size (e.g. 25 mm),
-place it next to the part in the same plane, then measure in millimetres.
+No printer needed: calibrate with an object you already own, placed **in the same plane**
+as the part (flat on the bench, camera as perpendicular as possible).
+
+### 4a) Without a printer (default workflow)
+
+Two options:
+
+**A. Known rectangle** — photograph an A4/A5/Letter sheet or a credit card alone on a
+contrasting background. Its contour is detected automatically (aspect-ratio matched):
 
 ```powershell
-# 1) Verify the whole chain on a synthetic calibrated scene (no photo needed)
-.\.venv\Scripts\python scripts\run_vision_demo.py
+.\.venv\Scripts\python scripts\calibrate_no_print.py --image data/images/a4.jpg --reference a4
+.\.venv\Scripts\python scripts\calibrate_no_print.py --image data/images/card.jpg --reference credit_card
+```
 
-# 2) Real photo: calibrate (writes configs/vision.yaml)
-.\.venv\Scripts\python -c "import cv2; from vision.calibration import estimate_scale_from_checkerboard, save_calibration; from pathlib import Path; img=cv2.imread('data/images/part.jpg'); cal=estimate_scale_from_checkerboard(img, pattern=(7,5), square_mm=25.0); save_calibration(Path('configs/vision.yaml'), cal, (img.shape[1],img.shape[0])); print(cal['pixel_to_mm'])"
+**B. Two clicks** — for a ruler span, a coin, or LEGO stud pitch, the script opens the
+photo; click the two points separated by the known distance (ESC cancels):
 
-# 3) Measure the part against the CAD nominal dimensions
+```powershell
+.\.venv\Scripts\python scripts\calibrate_no_print.py --image data/images/ruler.jpg --reference ruler_100mm
+.\.venv\Scripts\python scripts\calibrate_no_print.py --image data/images/lego.jpg --reference lego_stud_8mm
+```
+
+Built-in presets: `a4`, `a5`, `us_letter`, `credit_card`, `ruler_100mm`, `euro_1`,
+`euro_2`, `lego_stud_8mm`. Custom objects: `--reference custom --mode rectangle
+--width-mm W --height-mm H` or `--mode click --known-mm D`.
+
+Then measure the part against the CAD nominal dimensions:
+
+```powershell
 .\.venv\Scripts\python vision\inspect_part.py --image data/images/part.jpg --part brick_ars_670 --tolerance-mm 0.5
 ```
 
+If the reference is visible in the same photo as the part, isolate the part with
+`--threshold 100` and/or `--aspect-ratio 2.107` (brick 295/140).
+
+### 4b) With a printed checkerboard (optional, most accurate)
+
+```powershell
+.\.venv\Scripts\python -c "import cv2; from vision.calibration import estimate_scale_from_checkerboard, save_calibration; from pathlib import Path; img=cv2.imread('data/images/part.jpg'); cal=estimate_scale_from_checkerboard(img, pattern=(7,5), square_mm=25.0); save_calibration(Path('configs/vision.yaml'), cal, (img.shape[1],img.shape[0])); print(cal['pixel_to_mm'])"
+```
+
+### 4c) Verify without any photo or printer
+
+```powershell
+# Checkerboard chain
+.\.venv\Scripts\python scripts\run_vision_demo.py
+
+# Printer-free chain (A4 reference -> brick)
+.\.venv\Scripts\python scripts\run_no_print_demo.py
+```
+
 Outputs (local/gitignored):
-- `data/images/synthetic_brick.png` — synthetic verification scene
-- `configs/vision.yaml` — saved px/mm calibration
-- `exports/vision_report.json` — measured mm, error vs nominal, pass/fail
-- `exports/vision_overlay.png` — annotated measurement image
+- `data/images/synthetic_brick.png`, `synthetic_reference_a4.png`, `synthetic_part_brick.png`
+- `configs/vision.yaml` (real calibration), `configs/vision_demo.yaml` (synthetic)
+- `exports/vision_report.json`, `exports/vision_noprint_report.json` — mm, error, pass/fail
+- `exports/vision_overlay.png`, `exports/vision_noprint_overlay.png` — annotated images
 
 Key modules:
-- `vision/calibration.py` — checkerboard corner detection, isotropic px/mm scale, anisotropy check
+- `vision/calibration.py` — checkerboard, known-rectangle and two-point scale; anisotropy check
 - `vision/inspect_part.py` — rotated-contour measurement, nominal comparison, overlay
-- `vision/synthetic.py` — ground-truth scene generator
+- `vision/synthetic.py` — ground-truth scene generators (both workflows)
 - `vision/scan_compare_example.py` — Open3D ICP for scan-vs-mesh comparison (later step)
 
-The demo currently measures the ARS 670 brick **295.0 × 140.0 mm** exactly on the
-synthetic scene (scale error 0.00003 %, anisotropy 0.000002 %).
+Both synthetic demos measure the ARS 670 brick **295.0 × 140.0 mm** exactly; the
+checkerboard chain has 0.00003 % scale error, the A4 chain is exact at 4 px/mm.
 
 ## 5) Typical workflow
 
