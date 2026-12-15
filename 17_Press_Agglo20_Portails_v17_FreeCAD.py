@@ -294,15 +294,9 @@ for side, y_flanc in [("01_Chassis_Flanc_Arriere", 225.0), ("01_Chassis_Flanc_Av
              Part.makeCylinder(16.2, 22.0, App.Vector(X_ECC_SHAFT, -11.0, Z_ECC_SHAFT), App.Vector(0,1,0)))
     add_part(side, flanc.fuse(palier), pos=(0, y_flanc, 0), color=(0.18, 0.21, 0.26), transp=(78 if "Avant" in side else 15))
 
-# poutres de guidage des 4 tiges de pistons, accrochées aux flancs
-_GB = []
-for _gy in (-150, 150):
-    for _gz in (370, 530):
-        _GB.append(B(985, 28, 30, X_APPUI_L, _gy - 14, _gz))
-        for _bx in (X_APPUI_L, X_APPUI_R):
-            _by0 = 164 if _gy > 0 else -221
-            _GB.append(B(30, 57, 30, _bx - 15, _by0, _gz))
-add_part("Guides_Pistons_Poutres", Part.makeCompound(_GB), color=(0.30, 0.34, 0.42))
+# v18 : pas de poutres de guidage — les pistons sont guidés par les losanges,
+# leurs plaques dans le moule et les plaques d'appui (comme en v6). Aucun
+# recouvrement avec les plaques, aucune pièce d'alignement supplémentaire.
 
 
 for idx, (ty, tz) in enumerate(TIE_RODS, 1):
@@ -393,9 +387,7 @@ for _ry in (-150.0, -50.0, 50.0, 150.0):
     corps_L = corps_L.fuse(Part.makeBox(15.0, 24.0, 200.0, App.Vector(-35.0, _ry - 12.0, 540.0)))
 for _rz in (560.0, 700.0):
     corps_L = corps_L.fuse(Part.makeBox(15.0, 380.0, 24.0, App.Vector(-35.0, -190.0, _rz)))
-for _gy in (-150.0, 150.0):
-    for _gz in (385.0, 545.0):
-        corps_L = corps_L.fuse(Part.makeCylinder(14.0, 260.0, App.Vector(-300.0, _gy, _gz), App.Vector(1, 0, 0)))
+# (v18 : tiges de guidage supprimées avec les poutres — guidage par losanges)
 # v6.9.1: relief for the far-end hubs of the left origami arms 2 and 4.
 for idx in (1, 2):
     for j in (2, 4):
@@ -555,9 +547,7 @@ for _ry in (-150.0, -50.0, 50.0, 150.0):
     corps_R = corps_R.fuse(Part.makeBox(15.0, 24.0, 200.0, App.Vector(20.0, _ry - 12.0, 540.0)))
 for _rz in (560.0, 700.0):
     corps_R = corps_R.fuse(Part.makeBox(15.0, 380.0, 24.0, App.Vector(20.0, -190.0, _rz)))
-for _gy in (-150.0, 150.0):
-    for _gz in (385.0, 545.0):
-        corps_R = corps_R.fuse(Part.makeCylinder(14.0, 260.0, App.Vector(40.0, _gy, _gz), App.Vector(1, 0, 0)))
+# (v18 : tiges de guidage supprimées avec les poutres)
 # v6.9.1: relief for the fixed-side hubs of the right origami arms 1 and 3.
 for idx in (1, 2):
     for j in (1, 3):
