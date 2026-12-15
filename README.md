@@ -310,6 +310,26 @@ probes measure **0.000 mm³** at 8 poses including belt/drum/flywheel/support
 pairs; the belt loop is a single solid. Next step unchanged: centred MVSI
 vibrating table under the station, then dosage trials.
 
+`23_Press_Agglo20_Treadle_v23_FreeCAD.py` is step 1i: the ratchet wheel and pawl
+(which are hard to source, even as scrap) are **deleted**. The pedal becomes a
+sewing-machine-style **treadle**: foot platform west, drive arm east (+180 mm,
+offset plate with cantilever pin), the existing 375 mm link rod as pitman rod
+to a plain offset crank web (45 mm throw, keyed to the input shaft) — the
+treadle rocks −18.8°…+16.5° and the input shaft makes full turns (4 treadle
+cycles per 180° press, verified by circle-intersection kinematics at every
+angle). A Ø400×30 inertia disc cut from plate on the input shaft carries the
+crank through its two dead centres per revolution (the flywheel alone reflects
+only 0.016 kg·m² to the input side). This step also fixes the v22 animation
+ratio: the Ø60 drum → Ø480 flywheel belt *reduces* speed, so the input shaft
+turns at **exc × 8** (1 440° per press), not exc/8. Overlap probes measure
+**0.000 mm³** at 12 poses including intermediate treadle angles (rod/crank/
+pedal/disc pairs); two fork-collision defects found by the probes were fixed
+by offsetting both crank web and treadle arm out of the rod plane. Next step
+unchanged: centred MVSI vibrating table under the station, then dosage trials
+(bucket calibration by block weighing, density, ≥3 MPa at 28 days) — the
+prototype treadle effort/energy margins (foot work ≈540 J vs ~470 J estimated
+compaction work) must be confirmed on the bench.
+
 ### Agglo origami press v11 (archived experiment — mainline is back to v6 above)
 
 `12_Press_Agglo_Origami_v11_FreeCAD.py` returns to the original origami system,
