@@ -269,8 +269,14 @@ v16 **flanges ±225 mm** (a portal-frame experiment was reverted — too complex
 nothing); both pistons get uniform ribbed faces (homogeneous pressure; guided by the
 linkages and mould walls — no guide beams or guide rods), the left piston
 carries the mould walls + cores as one bolted insert, and the exit tray is inclined
-2% so the block slides out by gravity. Next step: under-mould vibrating table
-(MVSI 15/400 centred below) and piston checks.
+2% so the block slides out by gravity.
+
+`18_Press_Agglo20_BottomPlate_v18_FreeCAD.py` is step 1f: the mould is now closed on
+**all six faces** with no extra mechanism — a bottom plate welded to the left piston
+slides in a groove cut in the tray (the block settles 12 mm onto the fixed floor plate
+when it withdraws), and a top lid on a rear hinge is open during gravity filling and
+closed during pressing. Next step: under-mould vibrating table (MVSI 15/400 centred
+below) and piston checks.
 
 ### Agglo origami press v11 (archived experiment — mainline is back to v6 above)
 
