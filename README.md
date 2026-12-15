@@ -263,7 +263,15 @@ window onto the tray.
 mould fully at lock and withdraw with it on retract (237 mm travel, 37 mm clear).
 Both chassis flanges are widened to ±225 mm and the block is recentred on Y=0:
 piston/flange overlaps measure **0.0 mm³** front and back at lock/mid/open poses.
-Next step: under-mould vibrating table (MVSI 15/400 centred below) and piston checks.
+
+`17_Press_Agglo20_Portails_v17_FreeCAD.py` is step 1e: the solid chassis flanges are
+deleted and replaced by **two portal frames** at the diamond supports, tied by the
+existing 4×M20 rods (closed force loop — pressing forces stay internal, no slab);
+both pistons get uniform ribbed faces with 4 symmetric guide rods sliding in frame
+guide beams (homogeneous pressure), the left piston carries the mould walls + cores
+as one bolted insert, and the exit tray is inclined 2% so the block slides out by
+gravity. Next step: under-mould vibrating table (MVSI 15/400 centred below) and
+piston checks.
 
 ### Agglo origami press v11 (archived experiment — mainline is back to v6 above)
 
