@@ -296,6 +296,20 @@ front onto an inclined ramp. Overlap probes measure **0.000 mm³** at 8 poses
 vibrating table under the station, then dosage trials (bucket calibration by
 block weighing, density and ≥3 MPa at 28 days).
 
+`22_Press_Agglo20_BeltDrive_v22_FreeCAD.py` is step 1h: the same machine with the
+gear train replaced by a **single-stage flat-belt drive** (version B) — the
+existing Ø480 flywheel rim *is* the large pulley, driven by a welded Ø60 drum
+on the input shaft (480/60 = ×8, same ratio as the deleted 68/24 × 68/24
+gears; no intermediate shaft, no carter, no gear teeth to cut or buy). The
+input shaft moves to (528, 450), 420 mm below the eccentric shaft, with a
+shortened 45 mm crank and 375 mm link rod (~97° of input rotation per pedal
+stroke); the input ratchet becomes a coarse 12-tooth wheel cut from plate
+with a flat-bar pawl, supported by an inner bracket and an outboard floor
+pedestal that also tensions the belt (~1 796 mm loop, 40 mm wide). Overlap
+probes measure **0.000 mm³** at 8 poses including belt/drum/flywheel/support
+pairs; the belt loop is a single solid. Next step unchanged: centred MVSI
+vibrating table under the station, then dosage trials.
+
 ### Agglo origami press v11 (archived experiment — mainline is back to v6 above)
 
 `12_Press_Agglo_Origami_v11_FreeCAD.py` returns to the original origami system,
