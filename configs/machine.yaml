@@ -73,7 +73,7 @@ mechanism:
   angle_lock_deg: 2.50
   angle_open_r_deg: 31.07
   angle_eject_r_deg: 22.60
-  angle_retract_l_deg: 57.00
+  angle_retract_l_deg: 75.00
   eccentric_radius: 37.80
   conrod_length: 175.0
 
