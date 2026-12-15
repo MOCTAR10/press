@@ -224,24 +224,23 @@ no cut gears. A 16 s loop shows the full cycle in clearly separated stages: the 
 box front panel and the mould front wall are transparent so the concrete transfer
 (heap lowering into the mould, three layers appearing) is visible at 3.2–5.2 s.
 
-### Agglo origami press v9 SIMPLE (current build)
+### Agglo ultra-simple press v10 (current build)
 
-`08_Press_Agglo_Simple_v9_FreeCAD.py` is the stripped-down rollback: **no feed box**
-(the local mixer drum tips and pours directly into the mould), no gearbox/flywheel/
-belt/pedal transmission, no slab. Only three motions remain: the operator's long
-lever + toggle arms driving the press head, the suspended vibrating table
-(parametric Italvibras **MVSI 15/400-S02**, 344×167×203 mm, 4,04 kN, 300 W), and the
-mould lifting for stripping. Single hollow block 400×150×200 (inserts 10/15/20 in
-`configs/machine.yaml` → `agglo_gabon`), transparent mould front wall so the pour
-(3.0–4.2 s, stream + three layers appearing) and the vibration phase are visible.
-20 s animated cycle, 43 objects.
+`09_Press_Agglo_UltraSimple_v10_FreeCAD.py` strips the machine to the bone for local
+Gabonese fabrication: 4-post frame, guided press plate driven by **one long operator
+lever** (rear top pivot + telescopic link), single mould 400×150×200 lifted off the
+block for stripping, suspended vibrating table with parametric Italvibras
+**MVSI 15/400-S02** (344×167×203 mm, 4,04 kN, 300 W), and the local mixer drum behind
+the machine tips over and **pours directly into the mould** (visible stream, three
+layers appearing through the transparent front wall). No feed box, no gearbox,
+flywheel, belts, cams, pedal or slab. 18 s animated cycle, 33 objects.
 
 ```powershell
-& "C:\Program Files\FreeCAD 26.3\bin\freecad.exe" 08_Press_Agglo_Simple_v9_FreeCAD.py
-& "C:\Program Files\FreeCAD 26.3\bin\FreeCADCmd.exe" 08_Press_Agglo_Simple_v9_FreeCAD.py
+& "C:\Program Files\FreeCAD 26.3\bin\freecad.exe" 09_Press_Agglo_UltraSimple_v10_FreeCAD.py
+& "C:\Program Files\FreeCAD 26.3\bin\FreeCADCmd.exe" 09_Press_Agglo_UltraSimple_v10_FreeCAD.py
 ```
 
-The v8 file (`07_Press_Agglo_OrigamiRollback_FreeCAD.py`) is kept as an experiment.
+The v8/v9 files are kept as experiments in the repo history.
 
 ```powershell
 # GUI animation
