@@ -275,8 +275,26 @@ carries the mould walls + cores as one bolted insert, and the exit tray is incli
 **all six faces** with no extra mechanism — a bottom plate welded to the left piston
 slides in a groove cut in the tray (the block settles 12 mm onto the fixed floor plate
 when it withdraws), and a top lid on a rear hinge is open during gravity filling and
-closed during pressing. Next step: under-mould vibrating table (MVSI 15/400 centred
-below) and piston checks.
+closed during pressing.
+
+`21_Press_Agglo20_RightLid_v21_FreeCAD.py` is step 1g (v19 layered-fill and v20
+fixed-mould experiments archived): the mould is an **open-top trough carried by
+the left piston** (face + 3 horizontal cores + side walls ending exactly at
+Z=750 + a flat 12 mm bottom plate sliding on a fixed translation plate, top at
+538); the **measured bucket dose is external** (explained, not modelled) —
+poured and tamped level into the retracted trough, whose top is 100% open
+because the right piston's welded top lid (199×420×16 at Z=752) only reaches
+X=260 at rest while the retracted trough ends at X=136. The left piston then
+advances under the lid (237 mm, 2 mm clear), and the right piston presses
+(compression stroke 460→373 = 87 mm) while its lid sweeps the last 87 mm of
+top closed — the mould is sealed on all six faces at lock with **no cassette,
+hopper, hinged lid or feed mechanism**. Demoulding: left retracts first (cores
+withdraw guided, lid + right face hold the block; it settles 12 mm when the
+bottom plate slides out), then the right piston retracts, and the block exits
+front onto an inclined ramp. Overlap probes measure **0.000 mm³** at 8 poses
+(pistons / translation plate / flanges / block). Next step: centred MVSI
+vibrating table under the station, then dosage trials (bucket calibration by
+block weighing, density and ≥3 MPa at 28 days).
 
 ### Agglo origami press v11 (archived experiment — mainline is back to v6 above)
 
