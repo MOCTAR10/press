@@ -266,8 +266,8 @@ piston/flange overlaps measure **0.0 mm³** front and back at lock/mid/open pose
 
 `17_Press_Agglo20_Portails_v17_FreeCAD.py` is step 1e: the chassis stays the simple
 v16 **flanges ±225 mm** (a portal-frame experiment was reverted — too complex for
-nothing); both pistons get uniform ribbed faces with 4 symmetric guide rods sliding
-in frame guide beams bolted to the flanges (homogeneous pressure), the left piston
+nothing); both pistons get uniform ribbed faces (homogeneous pressure; guided by the
+linkages and mould walls — no guide beams or guide rods), the left piston
 carries the mould walls + cores as one bolted insert, and the exit tray is inclined
 2% so the block slides out by gravity. Next step: under-mould vibrating table
 (MVSI 15/400 centred below) and piston checks.
