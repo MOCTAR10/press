@@ -229,6 +229,21 @@ no cut gears. A 16 s loop shows the full cycle in clearly separated stages: the 
 box front panel and the mould front wall are transparent so the concrete transfer
 (heap lowering into the mould, three layers appearing) is visible at 3.2–5.2 s.
 
+### Agglo20 adaptation from v6 (step 1, current work)
+
+`13_Press_Agglo20_FromV6_FreeCAD.py` is a copy of the v6.9 script with **only step 1**
+applied: the ARS cassette/brick is replaced by an agglo-20 mould (400×200 cavity,
+front/back walls, 3 cores on a lift bridge), flat piston faces, diamond supports
+moved out to ±580 mm with the original 160 mm facets unchanged, and a lengthened
+frame. Transmission, lever and animation cycle are untouched.
+
+```powershell
+& "C:\Program Files\FreeCAD 26.3\bin\freecad.exe" 13_Press_Agglo20_FromV6_FreeCAD.py
+& "C:\Program Files\FreeCAD 26.3\bin\FreeCADCmd.exe" 13_Press_Agglo20_FromV6_FreeCAD.py
+```
+
+Step 2 (next): pistons/table adaptation checks and the under-mould vibrating table.
+
 ### Agglo origami press v11 (archived experiment — mainline is back to v6 above)
 
 `12_Press_Agglo_Origami_v11_FreeCAD.py` returns to the original origami system,

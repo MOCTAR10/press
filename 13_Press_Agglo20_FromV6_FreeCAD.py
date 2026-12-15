@@ -1,0 +1,821 @@
+# -*- coding: utf-8 -*-
+"""
+===========================================================================
+PRESS LEGO v6.9 - ARCHITECTURE CLEAN (SANS ETRIER INUTILE, GEOMETRIE PURE)
+Standard Gabon / CRATerre ARS 670 - Libreville (Brique 295 x 140 x 95 mm)
+
+Corrections v6.9 :
+  1. Suppression totale de l'etrier rigide parasite : les 4 facettes egales
+     (160.00 mm) + le guidage lineaire du Piston Droit dans la cassette assurent
+     naturellement la symetrie parfaite Haut/Bas (0 N de poussee laterale).
+  2. Bielle de force excentrique (L = 175.0 mm) articulee directement sur l'axe
+     du noeud superieur droit (11_Axe_Noeud_Sup_D).
+  3. Butees physiques anti-inversion reglables a 2.50 deg (Z = 657.0 mm) sur
+     les deux plaques d'appui pour securiser le point mort sous inertie.
+  4. Multiplicateur 1:8.03 complet + Simulation temps reel + Export STEP nomme.
+===========================================================================
+"""
+import os
+import math
+import FreeCAD as App
+try:
+    import FreeCADGui as Gui
+except Exception:  # Headless (FreeCADCmd) mode
+    Gui = None
+import Part
+import Import
+
+QtCore = None
+try:
+    from PySide6 import QtCore
+except Exception:
+    try:
+        from PySide2 import QtCore
+    except Exception:
+        QtCore = None
+
+# Configurable outputs/behavior (for full CLI/control)
+# - PRESS_PROJECT_ROOT: project workspace root (used for default export path)
+# - PRESS_STEP_OUT: where to export the STEP (default: <project>/exports/...)
+# - PRESS_SAVE_FCSTD: if set to 1, also saves a .FCStd next to the STEP
+# - PRESS_ANIMATE: 1/0 to enable/disable GUI animation (default 1 in GUI)
+PROJECT_ROOT = os.environ.get("PRESS_PROJECT_ROOT", r"C:\dev\press")
+STEP_OUT = os.environ.get("PRESS_STEP_OUT", os.path.join(PROJECT_ROOT, "exports", "Press_Agglo20_FromV6.step"))
+SAVE_FCSTD = os.environ.get("PRESS_SAVE_FCSTD", "0").strip().lower() in ("1", "true", "yes", "on")
+ANIMATE = os.environ.get("PRESS_ANIMATE", "1").strip().lower() not in ("0", "false", "no", "off")
+os.makedirs(os.path.dirname(STEP_OUT), exist_ok=True)
+
+# =========================================================================
+# 1. PARAMETRES MAITRES VERROUILLES (MM)
+# =========================================================================
+BRICK_L, BRICK_W, BRICK_H = 295.0, 140.0, 95.0
+TENON_H, TENON_R_BASE, TENON_R_TOP = 12.0, 38.0, 35.45
+# PIN_LENGTH reduced from 110.0 to 95.0: the extra 15.0 mm protruded into the
+# right compressor piston and caused the 40,720 mm3 left/right piston collision.
+CHANNEL_R, PIN_CLEARANCE, PIN_LENGTH = 21.0, 0.2, 95.0
+GROOVE_W, GROOVE_D = 24.0, 8.0
+SHUTTER_THICKNESS, SHUTTER_FWD_LEN = 12.0, 145.0
+# v6.9.1 anti-collision constants
+PISTON_SEPARATION = 15.0
+NODE_AXLE_R = 6.5          # reduced from 9.0: upper/lower right axes touched at lock
+GEAR_BORE_CLEARANCE = 0.2
+ROD_HOLE_CLEARANCE = 0.2
+SHAFT_HOLE_CLEARANCE = 0.2
+FLYWHEEL_Y = 330.0         # moved outboard (was 275 mm) to clear cliquet/tringle
+TIE_RODS = [(-172.0, 505.0), (172.0, 505.0), (-172.0, 795.0), (172.0, 795.0)]
+
+def origami_facet_y(idx, j):
+    """Distinct alternating Y planes for the 4 origami arms of one side."""
+    planes = [-58.0, -46.0, -34.0, -22.0] if idx == 1 else [22.0, 34.0, 46.0, 58.0]
+    return planes[j - 1]
+
+def hub_pocket(x0, y, z, x_len=26.0):
+    """Relief for an origami hub: 14 mm wide (10 mm hub + 2 mm/side) and tall
+    enough to cover the arm box under rotation at the locked pose."""
+    return Part.makeBox(x_len, 14.0, 80.0, App.Vector(x0, y - 7.0, z - 40.0))
+
+L_ARM = 160.0            # Facette Origami unique standardisee (8 pieces identiques)
+ANG_LOCK = 2.50          # Angle verrouillage fin de course (deg) -> Gain x22.90
+ANG_OPEN_R = 31.07       # Angle dosage droit (deg)
+ANG_EJECT_R = 22.60      # Angle degagement tenons droit (deg)
+ANG_RETRACT_L = 57.00    # Angle ouverture losange gauche -> recul 145.4 mm (deg)
+
+Z_AXIS = 650.0           # Axe de symetrie de poussee (mm)
+Z_BOT = 580.0            # Fond chambre (mm)
+Y_HOLE = 73.75           # Entraxe tenons/canaux (mm)
+
+# Coordonnees X verrouillees
+X_COMP_L = 173.10
+X_APPUI_L = X_COMP_L - 100.0 - 2.0 * L_ARM * math.cos(math.radians(ANG_LOCK))  # -246.60 mm
+X_COMP_R = 373.10
+X_APPUI_R = X_COMP_R + 45.0 + 2.0 * L_ARM * math.cos(math.radians(ANG_LOCK))   # 737.80 mm
+
+# Parametres Excentrique & Multiplicateur 1:8 (m = 2.5, Z = 68 / 24 -> ratio = 8.028)
+ECC_R = 37.80            # Rayon excentrique (course 75.60 mm)
+CONROD_L = 175.0         # Entraxe bielle force excentrique (mm)
+X_ECC_SHAFT = 528.0      # Axe arbre excentrique (mm)
+Z_ECC_SHAFT = 870.0      # Hauteur Z arbre excentrique (mm)
+
+# Train d'engrenages 1:8
+X_INT_SHAFT = X_ECC_SHAFT + 85.0
+Z_INT_SHAFT = Z_ECC_SHAFT - 77.46
+X_IN_SHAFT  = X_INT_SHAFT - 85.0
+Z_IN_SHAFT  = Z_INT_SHAFT - 77.46
+
+# v6.9.1: node rise at the locked pose. Used to place the hub relief pockets;
+# arm end hubs sit at z_axis +/- 2*dz on the mating plate / piston face.
+DZ_L = L_ARM * math.sin(math.radians(ANG_LOCK))
+def _lock_dz_r():
+    rad = math.radians(180.0)
+    xp = X_ECC_SHAFT + ECC_R * math.sin(rad)
+    zp = Z_ECC_SHAFT + ECC_R * math.cos(rad)
+    zn = zp - math.sqrt(max(0.0, CONROD_L**2 - (xp - 526.5)**2))
+    return L_ARM * max(0.0436, min(0.65, (zn - Z_AXIS) / L_ARM))
+DZ_R = _lock_dz_r()
+
+# Pedale oscillante basse & tringle
+X_PED_PIVOT = 560.0
+Z_PED_PIVOT = 140.0
+R_PED_PIN   = 180.0
+R_IN_CRANK  = 110.0
+L_PED_ROD   = 565.0
+
+# =========================================================================
+# 1b. TRANSMISSION v6.9.2 : montage physique piece par piece (axes // Y)
+# =========================================================================
+# Chaine de puissance : PEDALE -> tringle -> bras cliquet (moyeu libre) ->
+# roue a rochet CLAVEE sur l'arbre d'entree -> engrenage d'entree Z68 ->
+# pignon Z24 (arbre intermediaire monobloc avec sa roue Z68) ->
+# pignon de sortie Z24 CLAVE sur l'arbre excentrique (+ embrayage, volant,
+# maneton entre flasques, bielle de force). C'est un REDUCTEUR de couple
+# x8,028 (le "multiplicateur" multiplie le COUPLE, pas la vitesse).
+# Exemples reels : roue libre de velo (bras + cliquet + rochet), arbre
+# intermediaire de boite de vitesses (pignon + roue monoblocs), vilebrequin
+# de locomotive (2 flasques + maneton entre eux), volant de tour/moteur.
+#
+# Stations Y (mm) le long des arbres :
+#   carter 194..266 (parois 194-199 / 259-266, cavite 199..259)
+#   entree : roue Z68 + arbre monobloc y190..313 ; rochet clavé y268..286 ;
+#            cliquet moyeu libre y288..306 (plan tringle 297)
+#   interm. : pignon Z24 y209..227 + roue Z68 y233..251, arbre monobloc
+#   excentr.: pignon sortie Z24 clavé y233..251, embrayage y200..228
+#             (residuel, entre palier carter et pignon), volant clavé
+#             y327..371 sur arbre y-210..390 (paliers chassis y=+/-186)
+#   bielle excentrique : tete entre les 2 flasques (y-32..-10 / +10..+32),
+#             maneton r12 y-32..+32 dans l'oeil de bielle (alésage r12,2)
+Z_MODULE = 2.5
+Z_IN, Z_INT_P, Z_INT_G, Z_ECC_G = 68, 24, 68, 24
+RATIO_ST1 = Z_IN / float(Z_INT_P)        # 2.833 (entree Z68 -> pignon int. Z24)
+RATIO_ST2 = Z_INT_G / float(Z_ECC_G)     # 2.833 (roue int. Z68 -> pignon sortie Z24)
+RATIO_TOT = RATIO_ST1 * RATIO_ST2        # 8.028
+
+def _dir_deg(x1, z1, x2, z2):
+    """Angle (deg, rotation autour de +Y) de la direction centre1 -> centre2."""
+    return math.degrees(math.atan2(x2 - x1, z2 - z1))
+
+# Phases de montage des engrenages : a chaque engrenage, une dent de l'un
+# tombe dans le CREUX de l'autre sur la ligne des centres, pour tout angle
+# (engrenage externe : PHI_B = -(ZA/ZB)*PHI_A + C, C calcule ci-dessous).
+# Le pignon de sortie (reference) a sa dent n0 a 0 deg : PHI_ECC = exc_deg.
+_a_ecc_int = _dir_deg(X_ECC_SHAFT, Z_ECC_SHAFT, X_INT_SHAFT, Z_INT_SHAFT)
+_a_int_ecc = _dir_deg(X_INT_SHAFT, Z_INT_SHAFT, X_ECC_SHAFT, Z_ECC_SHAFT)
+PHI_INT = _a_int_ecc - 180.0 / Z_INT_G + (Z_ECC_G / float(Z_INT_G)) * _a_ecc_int
+_a_int_in = _dir_deg(X_INT_SHAFT, Z_INT_SHAFT, X_IN_SHAFT, Z_IN_SHAFT)
+_a_in_int = _dir_deg(X_IN_SHAFT, Z_IN_SHAFT, X_INT_SHAFT, Z_INT_SHAFT)
+_C1 = _a_in_int - 180.0 / Z_IN + (Z_INT_P / float(Z_IN)) * (_a_int_in - PHI_INT)
+PHI_IN = _C1 - (Z_INT_P / float(Z_IN)) * PHI_INT
+# Corrections fines de phase : PHI_INT est exact (0,000 mm3 mesure a
+# l'etage 2) ; PHI_IN recalibre par balayage (-1,06 deg -> ~0,5 mm3 etage 1).
+PHI_INT_CORR = 0.0
+PHI_IN_CORR = -1.06
+PHI_INT += PHI_INT_CORR
+PHI_IN += PHI_IN_CORR
+
+doc_name = "Press_Agglo20_FromV6"
+if doc_name in App.listDocuments():
+    App.closeDocument(doc_name)
+doc = App.newDocument(doc_name)
+
+objs = []
+
+def add_part(name, shape, pos=(0,0,0), rot=(0,1,0,0), color=(0.5,0.5,0.5), transp=0, export=True):
+    obj = doc.addObject("Part::Feature", name)
+    clean_s = shape.removeSplitter()
+    obj.Shape = clean_s
+    obj.Placement = App.Placement(App.Vector(*pos), App.Rotation(App.Vector(*rot[:3]), rot[3]))
+    vo = getattr(obj, "ViewObject", None)
+    if vo is not None:
+        try:
+            vo.ShapeColor = color
+            vo.Transparency = transp
+        except Exception:
+            # Headless mode may expose a ViewObject stub without GUI attributes
+            pass
+    if export:
+        objs.append(obj)
+    return obj
+
+def make_origami_facet():
+    arm = Part.makeBox(L_ARM, 10.0, 44.0, App.Vector(0.0, -5.0, -22.0))
+    c1 = Part.makeCylinder(22.0, 10.0, App.Vector(0.0, -5.0, 0.0), App.Vector(0,1,0))
+    c2 = Part.makeCylinder(22.0, 10.0, App.Vector(L_ARM, -5.0, 0.0), App.Vector(0,1,0))
+    # v6.9.1: pivot bores match the reduced NODE_AXLE_R pins (0.2 mm clearance).
+    h1 = Part.makeCylinder(NODE_AXLE_R + 0.2, 20.0, App.Vector(0.0, -10.0, 0.0), App.Vector(0,1,0))
+    h2 = Part.makeCylinder(NODE_AXLE_R + 0.2, 20.0, App.Vector(L_ARM, -10.0, 0.0), App.Vector(0,1,0))
+    slot = Part.makeBox(76.0, 20.0, 14.0, App.Vector(42.0, -10.0, -7.0))
+    return arm.fuse(c1).fuse(c2).cut(h1).cut(h2).cut(slot).removeSplitter()
+
+def make_gear_wheel(pitch_r, width, n_teeth=24, bore_r=12.0):
+    # v6.9.2: vraie denture module 2.5 - disque a la racine (pitch_r - 3),
+    # dents de pitch_r - 3 a pitch_r + 2.2 (jeu radial ~0.8 mm entre pointe
+    # et racine de la roue en prise), epaisseur 42 % du pas circonf. (jeu
+    # lateral). Avant : racine pitch_r-2 => les pointes mordaient le disque
+    # adverse (574 mm3 par engrenage).
+    disk = Part.makeCylinder(pitch_r - 3.0, width, App.Vector(0, -width/2.0, 0), App.Vector(0,1,0))
+    tooth_w = 0.42 * (2.0 * math.pi * pitch_r) / n_teeth
+    tooth = Part.makeBox(tooth_w, width, 8.2, App.Vector(-tooth_w/2.0, -width/2.0, pitch_r - 6.0))
+    if pitch_r > 50.0:
+        rim_in = pitch_r - 12.0
+        recess = Part.makeCylinder(rim_in, width + 4.0, App.Vector(0, -width/2.0 - 2.0, 0), App.Vector(0,1,0))
+        hub = Part.makeCylinder(bore_r + 10.0, width, App.Vector(0, -width/2.0, 0), App.Vector(0,1,0))
+        spoke1 = Part.makeBox(rim_in * 2.0, width * 0.7, 12.0, App.Vector(-rim_in, -width*0.35, -6.0))
+        spoke2 = Part.makeBox(12.0, width * 0.7, rim_in * 2.0, App.Vector(-6.0, -width*0.35, -rim_in))
+        base = disk.cut(recess).fuse(hub).fuse(spoke1).fuse(spoke2)
+    else:
+        base = disk
+    # Central bore: gears rotate on shafts; avoid solid-on-solid overlap.
+    bore = Part.makeCylinder(bore_r + GEAR_BORE_CLEARANCE, width + 4.0,
+                             App.Vector(0, -width/2.0 - 2.0, 0), App.Vector(0,1,0))
+    base = base.cut(bore)
+    parts_g = [base]
+    for i in range(n_teeth):
+        ang = i * (360.0 / n_teeth)
+        parts_g.append(tooth.transformed(App.Placement(App.Vector(0,0,0), App.Rotation(App.Vector(0,1,0), ang)).toMatrix()))
+    return Part.makeCompound(parts_g)
+
+def make_ratchet_wheel(n_teeth=24, width=18.0, bore_r=12.0):
+    """Roue a rochet d'entree : dents inclinees (pentes douces dans un sens,
+    faces raides dans l'autre), clavee sur l'arbre d'entree (clavette).
+    Equivalent reel : roue libre de velo / treuil a cliquet."""
+    rim = Part.makeCylinder(27.0, width, App.Vector(0, -width/2.0, 0), App.Vector(0,1,0))
+    hub = Part.makeCylinder(19.0, width, App.Vector(0, -width/2.0, 0), App.Vector(0,1,0))
+    base = rim.fuse(hub).cut(Part.makeCylinder(
+        bore_r + GEAR_BORE_CLEARANCE, width + 4.0,
+        App.Vector(0, -width/2.0 - 2.0, 0), App.Vector(0,1,0)))
+    # v6.9.2: dents triangulaires en scie (face raide cote +X, pente douce
+    # cote -X) extrudees selon Y. Avant : blocs inclines trop epais, aucun
+    # creux libre pour la pointe du cliquet (>1 500 mm3 de collision).
+    _pts = [App.Vector(-2.6, -width/2.0, 24.5), App.Vector(1.8, -width/2.0, 24.5),
+            App.Vector(1.8, -width/2.0, 33.5), App.Vector(-2.6, -width/2.0, 24.5)]
+    tooth = Part.Face(Part.makePolygon(_pts)).extrude(App.Vector(0, width, 0))
+    parts_r = [base]
+    for i in range(n_teeth):
+        ang = i * (360.0 / n_teeth)
+        parts_r.append(tooth.transformed(App.Placement(
+            App.Vector(0,0,0), App.Rotation(App.Vector(0,1,0), ang)).toMatrix()))
+    wheel = Part.makeCompound(parts_r)
+    # Rainure de clavette a +Z local : le rochet est place avec le meme angle
+    # PHI_IN que l'arbre d'entree (place_mechanisms), la clavette reste alignee.
+    keyway = Part.makeBox(8.4, width + 2.0, 7.0, App.Vector(-4.2, -width/2.0 - 1.0, 9.0))
+    return wheel.cut(keyway)
+
+# =========================================================================
+# 2. CHASSIS MONOCOQUE, PALIERS, BUTEES POINT MORT 2.50° & TIRANTS M20
+# =========================================================================
+for side, y_flanc in [("01_Chassis_Flanc_Arriere", 186.0), ("01_Chassis_Flanc_Avant", -186.0)]:
+    body = Part.makeBox(1060.0, 8.0, 435.0, App.Vector(-280.0, -4.0, 480.0))
+    cut1 = Part.makeBox(200.0, 24.0, 190.0, App.Vector(-130.0, -12.0, 555.0))
+    cut2 = Part.makeBox(160.0, 24.0, 180.0, App.Vector(520.0, -12.0, 540.0))
+    leg_l = Part.makeBox(80.0, 8.0, 480.0, App.Vector(-210.0, -4.0, 0.0))
+    leg_r = Part.makeBox(80.0, 8.0, 480.0, App.Vector(680.0, -4.0, 0.0))
+    brace = Part.makeBox(980.0, 8.0, 45.0, App.Vector(-200.0, -4.0, 140.0))
+    # v6.9.1: cut the eccentric shaft hole through the flange body itself.
+    # Previously only the fused palier was drilled, so the shaft intersected
+    # the solid plate (6,434 mm3 per flange).
+    cut3 = Part.makeCylinder(16.0 + SHAFT_HOLE_CLEARANCE, 30.0,
+                             App.Vector(X_ECC_SHAFT, -15.0, Z_ECC_SHAFT), App.Vector(0,1,0))
+    slot_out = Part.makeBox(200.0, 24.0, 14.0, App.Vector(173.0, -12.0, 541.0))
+    # v6.9.2: trou r10,2 pour l'axe de pivot de pedale dans la traverse (brace)
+    cut_ped_pivot = Part.makeCylinder(10.2, 30.0,
+                                      App.Vector(X_PED_PIVOT, -15.0, Z_PED_PIVOT), App.Vector(0,1,0))
+    # cut_ped_pivot APRES la traverse : sinon la traverse soudee rebouche le trou
+    flanc = body.cut(cut1).cut(cut2).cut(cut3).cut(slot_out).fuse(leg_l).fuse(leg_r).fuse(brace).cut(cut_ped_pivot)
+    # v6.9.1: bearing shortened to 16 mm so it stops at the gearbox housing
+    # face (y=194) instead of intersecting it (9,570 mm3 on the rear flange).
+    palier = Part.makeCylinder(32.0, 16.0, App.Vector(X_ECC_SHAFT, -8.0, Z_ECC_SHAFT), App.Vector(0,1,0)).cut(
+             Part.makeCylinder(16.2, 22.0, App.Vector(X_ECC_SHAFT, -11.0, Z_ECC_SHAFT), App.Vector(0,1,0)))
+    add_part(side, flanc.fuse(palier), pos=(0, y_flanc, 0), color=(0.18, 0.21, 0.26), transp=(78 if "Avant" in side else 15))
+
+for idx, (ty, tz) in enumerate(TIE_RODS, 1):
+    rod = Part.makeCylinder(10.0, 1120.0, App.Vector(-320.0, ty, tz), App.Vector(1,0,0))
+    add_part(f"02_Tirant_M20_{idx}", rod, color=(0.92, 0.35, 0.05))
+
+def perforate_support_plate(plate, x_start):
+    """Cut M20 rod holes through a support plate."""
+    for ty, tz in TIE_RODS:
+        plate = plate.cut(Part.makeCylinder(
+            10.0 + ROD_HOLE_CLEARANCE, 34.0,
+            App.Vector(x_start - 2.0, ty, tz), App.Vector(1,0,0)))
+    return plate
+
+# Plaque d'appui gauche + Butee anti-inversion a 2.50 deg
+# v6.9.1: 360 mm width instead of 380 mm -> no overlap with side frames at y=+/-186.
+plaque_G = Part.makeBox(30.0, 360.0, 320.0, App.Vector(X_APPUI_L - 30.0, -180.0, 490.0))
+plaque_G = perforate_support_plate(plaque_G, X_APPUI_L - 30.0)
+# v6.9.1: fixed-pivot relief for origami arms 1 and 3.
+for idx in (1, 2):
+    for j in (1, 3):
+        plaque_G = plaque_G.cut(hub_pocket(X_APPUI_L - 24.0, origami_facet_y(idx, j), Z_AXIS))
+chape_G1 = Part.makeBox(24.0, 14.0, 48.0, App.Vector(X_APPUI_L - 8.0, -78.0, Z_AXIS - 24.0))
+chape_G2 = Part.makeBox(24.0, 14.0, 48.0, App.Vector(X_APPUI_L - 8.0,  64.0, Z_AXIS - 24.0))
+butee_G  = Part.makeBox(175.0, 30.0, 16.0, App.Vector(X_APPUI_L, -15.0, Z_AXIS - 32.0))
+appui_G_obj = add_part("03_Plaque_Appui_Gauche_Butee", plaque_G.fuse(chape_G1).fuse(chape_G2).fuse(butee_G).removeSplitter(), color=(0.25, 0.29, 0.35))
+
+# Plaque d'appui droite + Butee physique anti-inversion a 2.50 deg (Z_node = 657.0 mm)
+plaque_D = Part.makeBox(30.0, 360.0, 320.0, App.Vector(X_APPUI_R, -180.0, 490.0))
+plaque_D = perforate_support_plate(plaque_D, X_APPUI_R)
+# v6.9.1: relief for the far-end hubs of origami arms 2 and 4.
+for idx in (1, 2):
+    for j in (2, 4):
+        z = Z_AXIS + (2.0 * DZ_R if j == 2 else -2.0 * DZ_R)
+        plaque_D = plaque_D.cut(hub_pocket(X_APPUI_R - 1.0, origami_facet_y(idx, j), z))
+chape_D1 = Part.makeBox(24.0, 14.0, 48.0, App.Vector(X_APPUI_R - 16.0, -78.0, Z_AXIS - 24.0))
+chape_D2 = Part.makeBox(24.0, 14.0, 48.0, App.Vector(X_APPUI_R - 16.0,  64.0, Z_AXIS - 24.0))
+butee_D  = Part.makeBox(175.0, 30.0, 16.0, App.Vector(X_APPUI_R - 175.0, -15.0, Z_AXIS - 32.0))
+add_part("03_Plaque_Appui_Droite_Butee", plaque_D.fuse(chape_D1).fuse(chape_D2).fuse(butee_D).removeSplitter(), color=(0.25, 0.29, 0.35))
+
+def fuse(parts):
+    s = parts[0]
+    for p in parts[1:]:
+        s = s.fuse(p)
+    return s.removeSplitter()
+
+
+# Moule agglo 20 (étape 1) : parois fixes avant/arrière entre les faces des
+# pistons (x173..373), cavité 400(Y) x 200(Z), fond libre sur palette.
+_mould_back = Part.makeBox(200.0, 10.0, 215.0, App.Vector(173.0, -210.0, 545.0)).fuse(
+    Part.makeBox(220.0, 26.0, 20.0, App.Vector(163.0, -212.0, 760.0))).fuse(
+    Part.makeBox(30.0, 40.0, 24.0, App.Vector(200.0, -198.0, 620.0))).fuse(
+    Part.makeBox(30.0, 40.0, 24.0, App.Vector(346.0, -198.0, 620.0)))
+add_part("04_Moule_Paroi_Arriere_20cm", _mould_back, color=(0.35, 0.40, 0.48))
+_mould_front = Part.makeBox(200.0, 10.0, 215.0, App.Vector(173.0, 200.0, 545.0)).fuse(
+    Part.makeBox(220.0, 26.0, 20.0, App.Vector(163.0, 186.0, 760.0))).fuse(
+    Part.makeBox(30.0, 40.0, 24.0, App.Vector(200.0, 158.0, 620.0))).fuse(
+    Part.makeBox(30.0, 40.0, 24.0, App.Vector(346.0, 158.0, 620.0)))
+add_part("04_Moule_Paroi_Avant_20cm", _mould_front, color=(0.55, 0.75, 0.95), transp=68)
+# guides du pont de noyaux (tiges verticales en y=±230, x=273)
+_guides = Part.makeBox(30.0, 90.0, 30.0, App.Vector(258.1, 165.0, 900.0)).fuse(
+    Part.makeBox(30.0, 90.0, 30.0, App.Vector(258.1, -255.0, 900.0))).fuse(
+    Part.makeCylinder(21.0, 70.0, App.Vector(273.1, 230.0, 885.0), App.Vector(0, 0, 1))).fuse(
+    Part.makeCylinder(21.0, 70.0, App.Vector(273.1, -230.0, 885.0), App.Vector(0, 0, 1)))
+add_part("04_Guides_Pont_Noyaux", _guides, color=(0.35, 0.40, 0.48))
+add_part("04_Tablette_Sortie", Part.makeBox(200.0, 312.5, 6.0, App.Vector(173.0, -475.0, 544.0)), color=(0.75, 0.78, 0.82))
+
+# =========================================================================
+# 3. MODULE 1 (GAUCHE) : PISTON EXTRACTEUR + LOSANGE GAUCHE CHAPE ALTERNEE
+# =========================================================================
+pL_body, pL_W, pL_H = 100.0, 380.0, 220.0
+# v13 étape 1 : piston plat agglo (plaque de face 400x230 + corps 380x220),
+# plus d'obturateur ni de tenons — la face presse l'extrémité du parpaing.
+corps_L = Part.makeBox(85.0, pL_W, pL_H, App.Vector(-pL_body, -pL_W/2.0, 540.0)).fuse(
+          Part.makeBox(15.0, 400.0, 230.0, App.Vector(-15.0, -200.0, 535.0)))
+# v6.9.1: relief for the far-end hubs of the left origami arms 2 and 4.
+for idx in (1, 2):
+    for j in (2, 4):
+        z = Z_AXIS + (2.0 * DZ_L if j == 2 else -2.0 * DZ_L)
+        corps_L = corps_L.cut(hub_pocket(-pL_body - 2.0, origami_facet_y(idx, j), z))
+
+# (v13 : plus de tenons ni de rainures de guidage — faces plates agglo)
+
+chape_pL_1 = Part.makeBox(26.0, 14.0, 44.0, App.Vector(-pL_body - 16.0, -78.0, Z_AXIS - 22.0))
+chape_pL_2 = Part.makeBox(26.0, 14.0, 44.0, App.Vector(-pL_body - 16.0,  64.0, Z_AXIS - 22.0))
+p_left = add_part("05_Module1_Piston_Gauche", corps_L.fuse(chape_pL_1).fuse(chape_pL_2).removeSplitter(), pos=(X_COMP_L, 0, 0), color=(0.18, 0.55, 0.90))
+
+facet_shape = make_origami_facet()
+arms_L = {}
+# v6.9.1: one distinct Y plane per arm. The old 2-plane layout stacked arms
+# 1/3 and 2/4 on the same plane, producing ~48,000 mm3 self-intersections.
+for idx in (1, 2):
+    for j in range(1, 5):
+        arms_L[(idx, j)] = add_part(f"06_Facette_Origami_G_{idx}_{j}", facet_shape,
+                                    pos=(0, origami_facet_y(idx, j), 0), color=(0.95, 0.62, 0.10))
+
+axe_top_L = add_part("06_Axe_Noeud_Sup_G", Part.makeCylinder(NODE_AXLE_R, 195.0, App.Vector(0, -97.5, 0), App.Vector(0,1,0)), color=(0.90, 0.90, 0.95))
+
+fourche_1 = Part.makeBox(12.0, 10.0, 340.0, App.Vector(-6.0, -85.0, 0.0))
+fourche_2 = Part.makeBox(12.0, 10.0, 340.0, App.Vector(-6.0,  75.0, 0.0))
+poignee_H = Part.makeCylinder(14.0, 220.0, App.Vector(0.0, -110.0, 330.0), App.Vector(0,1,0))
+levier_direct = add_part("07_Levier_Fourche_Module1", fourche_1.fuse(fourche_2).fuse(poignee_H).removeSplitter(), color=(0.62, 0.25, 0.88))
+
+# =========================================================================
+# 4. MULTIPLICATEUR 1:8.03 + EXCENTRIQUE + LOSANGE DROIT (GEOMETRIE PURE)
+# =========================================================================
+# v6.9.1: housing widened in +X (265->285) and cavity opened down to y=199.
+# The old geometry clipped the intermediate Z68 gear (10,178 mm3) and the
+# eccentric clutch (5,614 mm3).
+carter_out = Part.makeBox(285.0, 72.0, 320.0, App.Vector(X_IN_SHAFT - 105.0, 194.0, Z_IN_SHAFT - 105.0))
+# v6.9.2: cavite elargie de 2 mm en X (les pointes de dents Z68 (r87,2)
+# effleuraient la paroi a x700 : 12 mm3 residuels)
+carter_in  = Part.makeBox(273.0, 60.0, 304.0, App.Vector(X_IN_SHAFT - 99.0,  199.0, Z_IN_SHAFT - 97.0))
+carter = carter_out.cut(carter_in)
+# v6.9.2: alesages adaptes a chaque arbre (avant : r16,2 partout alors que
+# les arbres entree/intermediaire font r12 - ils flottaient dans le carter).
+for sx, sz, hr in [(X_IN_SHAFT, Z_IN_SHAFT, 12.0), (X_INT_SHAFT, Z_INT_SHAFT, 12.0),
+                   (X_ECC_SHAFT, Z_ECC_SHAFT, 16.0)]:
+    carter = carter.cut(Part.makeCylinder(
+        hr + SHAFT_HOLE_CLEARANCE, 80.0,
+        App.Vector(sx, 190.0, sz), App.Vector(0,1,0)))
+add_part("08_Carter_Multiplicateur_1_8", carter, color=(0.25, 0.30, 0.36), transp=75)
+
+# v6.9.2: arbre d'entree MONOBLOC avec la roue Z68 (vraie denture 68 dents),
+# prolonge jusqu'au palier arriere du carter (y190, avant y203 : il flottait),
+# avec clavette pour la roue a rochet (station y268..286 -> local 50..68).
+g1_shape = make_gear_wheel(85.0, 18.0, n_teeth=Z_IN).fuse(
+           Part.makeCylinder(12.0, 123.0, App.Vector(0, -28.0, 0), App.Vector(0,1,0))).fuse(
+           Part.makeBox(8.0, 18.0, 6.0, App.Vector(-4.0, 50.0, 9.0)))
+gear1_obj = add_part("08_Engrenage_Etage1_Z68", g1_shape, pos=(X_IN_SHAFT, 218.0, Z_IN_SHAFT), color=(0.85, 0.55, 0.15))
+
+# Bras cliquet : moyeu LIBRE sur l'arbre d'entree (alesage r12,2, PAS de
+# clavette : il oscille via la pedale et entraine l'arbre uniquement via le
+# cliquet pivotant sur son axe, comme la roue libre d'un velo). Extremite
+# en FOURCHE (2 joues) pour la tringle, axe d'articulation scelle r6.
+PAWL_LOCAL = (-34.0, 24.0)   # axe du cliquet, repere local du bras (x, z)
+# Stations Y v6.9.2b (depuis la paroi avant du carter, y266) : rochet clavé
+# y268..286, moyeu libre du bras y288..306 (plan tringle 297), joue du
+# cliquet EN BOUT d'arbre y305..318 - elle ne traverse plus la roue a rochet.
+cliquet_shape = Part.makeBox(22.0, 14.0, 100.0, App.Vector(-11.0, -7.0, -12.0)).fuse(
+                Part.makeCylinder(18.0, 18.0, App.Vector(0, -9.0, 0), App.Vector(0,1,0))).fuse(
+                Part.makeBox(34.0, 15.4, 16.0, App.Vector(-17.0, -7.7, 76.0))).fuse(
+                Part.makeBox(34.0, 8.0, 40.0, App.Vector(-17.0, -15.7, 84.0))).fuse(
+                Part.makeBox(34.0, 8.0, 40.0, App.Vector(-17.0, 7.7, 84.0))).fuse(
+                Part.makeCylinder(6.0, 44.0, App.Vector(0, -22.0, R_IN_CRANK), App.Vector(0,1,0))).fuse(
+                Part.makeBox(42.0, 13.0, 18.0, App.Vector(-40.0, 8.0, 14.0))).fuse(
+                Part.makeCylinder(5.0, 41.0, App.Vector(PAWL_LOCAL[0], -20.0, PAWL_LOCAL[1]), App.Vector(0,1,0))).cut(
+                Part.makeCylinder(12.0 + SHAFT_HOLE_CLEARANCE, 30.0, App.Vector(0, -15.0, 0), App.Vector(0,1,0)))
+cliquet_obj = add_part("08_Bras_Cliquet_Entree", cliquet_shape, pos=(X_IN_SHAFT, 297.0, Z_IN_SHAFT), color=(0.95, 0.35, 0.10))
+
+# Roue a rochet clavee sur l'arbre d'entree, entre le carter et le moyeu libre.
+ratchet_obj = add_part("08_Roue_Rochet_Entree", make_ratchet_wheel(n_teeth=24, width=18.0),
+                       pos=(X_IN_SHAFT, 277.0, Z_IN_SHAFT), color=(0.75, 0.30, 0.55))
+
+# Cliquet pivotant : axe sur le bras (r41,6 du centre d'entree), pointe qui
+# mord les dents du rochet (rayon ~30) pendant la course motrice et glisse
+# dessus au retour (inclinaison dynamique dans place_mechanisms).
+# v6.9.2: corps etroit (6 mm) + pointe fine (2,5 mm) qui loge entre les dents
+# du rochet (pas ~7,9 mm) ; rayon de pointe ~30 mm (mi-hauteur de dent).
+pawl_shape = Part.makeBox(6.0, 10.0, 21.0, App.Vector(-3.0, -5.0, 0.0)).fuse(
+             Part.makeBox(2.5, 10.0, 9.0, App.Vector(-1.25, -5.0, 19.0))).cut(
+             Part.makeCylinder(5.2, 16.0, App.Vector(0, -8.0, 0), App.Vector(0,1,0)))
+pawl_obj = add_part("08_Cliquet_Pivotant", pawl_shape, pos=(X_IN_SHAFT + PAWL_LOCAL[0], 277.0, Z_IN_SHAFT + PAWL_LOCAL[1]), color=(0.95, 0.65, 0.10))
+
+# Arbre intermediaire MONOBLOC : pignon Z24 (etage 1) + roue Z68 (etage 2)
+# solidaires sur le meme arbre, exactement comme l'arbre intermediaire
+# (countershaft) d'une boite de vitesses.
+g23_shape = make_gear_wheel(30.0, 18.0, n_teeth=Z_INT_P).fuse(
+            make_gear_wheel(85.0, 18.0, n_teeth=Z_INT_G).translate(App.Vector(0, 24.0, 0))).fuse(
+            Part.makeCylinder(12.0, 68.0, App.Vector(0, -22.0, 0), App.Vector(0,1,0)))
+gear23_obj = add_part("08_Arbre_Intermediaire_Z24_Z68", g23_shape, pos=(X_INT_SHAFT, 218.0, Z_INT_SHAFT), color=(0.30, 0.65, 0.85))
+
+# Pignon de sortie Z24 CLAVE sur l'arbre excentrique (rainure de clavette).
+g4_shape = make_gear_wheel(30.0, 18.0, n_teeth=Z_ECC_G, bore_r=16.0).cut(
+           Part.makeBox(10.4, 20.0, 8.0, App.Vector(-5.2, -10.0, 12.0)))
+gear4_obj = add_part("08_Pignon_Sortie_Z24", g4_shape, pos=(X_ECC_SHAFT, 242.0, Z_ECC_SHAFT), color=(0.20, 0.80, 0.45))
+
+# v6.9.2: la pedale a enfin un AXE de pivot (r10, y-195..290) tournant dans
+# deux paliers fixes sur les montants du chassis, un plateau pour le pied et
+# une MANIVELLE qui relie l'axe au plan de la tringle (y278) - avant, le bloc
+# de liaison flottait dans le vide a y271 sans aucun raccord mecanique.
+# L'extremite manivelle est en FOURCHE : l'oeil de la tringle (ep.14) loge
+# entre les joues, axe r6 a travers l'alesage r6,2 de l'oeil (jeu 0,2).
+pedale = Part.makeBox(260.0, 260.0, 10.0, App.Vector(-260.0, -130.0, -5.0)).fuse(
+         Part.makeCylinder(10.0, 485.0, App.Vector(0, -195.0, 0), App.Vector(0,1,0))).fuse(
+         Part.makeBox(160.0, 20.0, 34.0, App.Vector(-160.0, 287.0, -17.0))).fuse(
+         Part.makeBox(48.0, 8.0, 34.0, App.Vector(-198.0, 281.3, -17.0))).fuse(
+         Part.makeBox(48.0, 8.0, 34.0, App.Vector(-198.0, 304.7, -17.0))).fuse(
+         Part.makeCylinder(6.0, 44.0, App.Vector(-R_PED_PIN, 275.0, 0), App.Vector(0,1,0)))
+pedale_obj = add_part("09_Pedale_Oscillante_Basse", pedale, pos=(X_PED_PIVOT, 0.0, Z_PED_PIVOT), color=(0.92, 0.35, 0.05))
+
+# Paliers fixes de l'axe de pedale : plaques en dedans des traverses du
+# chassis (face y182), alesage r10,2 ; l'axe traverse aussi la traverse
+# percee (cut_ped_pivot) - empilement palier 18 mm de chaque cote.
+sup_ped = Part.makeBox(82.0, 10.0, 64.0, App.Vector(528.0, 172.0, 108.0)).fuse(
+          Part.makeBox(82.0, 10.0, 64.0, App.Vector(528.0, -182.0, 108.0))).cut(
+          Part.makeCylinder(10.2, 26.0, App.Vector(X_PED_PIVOT, 164.0, Z_PED_PIVOT), App.Vector(0,1,0))).cut(
+          Part.makeCylinder(10.2, 26.0, App.Vector(X_PED_PIVOT, -190.0, Z_PED_PIVOT), App.Vector(0,1,0)))
+add_part("09_Supports_Axe_Pedale", sup_ped, color=(0.30, 0.32, 0.36))
+
+# Tringle : oeil plein aux 2 bouts (ep.14) avec alesage r6,2 sur les axes
+# r6 des fourches pedale et cliquet - plus d'interpenetration (avant :
+# 6 821 + 6 254 mm3 de blocs pleins qui se traversaient).
+tringle_shape = Part.makeBox(16.0, 12.0, L_PED_ROD, App.Vector(-8.0, -6.0, 0.0)).fuse(
+                Part.makeCylinder(12.0, 14.0, App.Vector(0, -7.0, 0), App.Vector(0,1,0))).fuse(
+                Part.makeCylinder(12.0, 14.0, App.Vector(0, -7.0, L_PED_ROD), App.Vector(0,1,0))).cut(
+                Part.makeCylinder(6.2, 20.0, App.Vector(0, -10.0, 0), App.Vector(0,1,0))).cut(
+                Part.makeCylinder(6.2, 20.0, App.Vector(0, -10.0, L_PED_ROD), App.Vector(0,1,0)))
+tringle_obj = add_part("09_Tringle_Pedale_Cliquet", tringle_shape, pos=(X_PED_PIVOT - R_PED_PIN, 297.0, Z_PED_PIVOT), color=(0.85, 0.55, 0.15))
+
+# Piston Droit + Losange Droit (4 facettes egales 160 mm + guidage cassette = symetrie pure)
+# v13 étape 1 : piston droit plat agglo (face 400x230 + corps 380x220 sur 30 mm)
+corps_R = Part.makeBox(15.0, 400.0, 230.0, App.Vector(0.0, -200.0, 535.0)).fuse(
+          Part.makeBox(30.0, 380.0, 220.0, App.Vector(15.0, -190.0, 540.0)))
+# v6.9.1: relief for the fixed-side hubs of the right origami arms 1 and 3.
+for idx in (1, 2):
+    for j in (1, 3):
+        corps_R = corps_R.cut(hub_pocket(21.0, origami_facet_y(idx, j), Z_AXIS))
+chape_pR_1 = Part.makeBox(26.0, 14.0, 44.0, App.Vector(35.0, -78.0, Z_AXIS - 22.0))
+chape_pR_2 = Part.makeBox(26.0, 14.0, 44.0, App.Vector(35.0,  64.0, Z_AXIS - 22.0))
+p_right = add_part("10_Piston_Compresseur_Droit", corps_R.fuse(chape_pR_1).fuse(chape_pR_2).removeSplitter(), pos=(X_COMP_R, 0, 0), color=(0.15, 0.45, 0.78))
+
+arms_R = {}
+# v6.9.1: same 4-plane separation as the left diamond.
+for idx in (1, 2):
+    for j in range(1, 5):
+        arms_R[(idx, j)] = add_part(f"11_Facette_Origami_D_{idx}_{j}", facet_shape,
+                                    pos=(0, origami_facet_y(idx, j), 0), color=(0.15, 0.75, 0.95))
+
+axe_top_R = add_part("11_Axe_Noeud_Sup_D", Part.makeCylinder(NODE_AXLE_R, 195.0, App.Vector(0, -97.5, 0), App.Vector(0,1,0)), color=(0.90, 0.90, 0.95))
+axe_bot_R = add_part("11_Axe_Noeud_Inf_D", Part.makeCylinder(NODE_AXLE_R, 195.0, App.Vector(0, -97.5, 0), App.Vector(0,1,0)), color=(0.90, 0.90, 0.95))
+
+# Arbre principal + Excentrique + Volant 480 mm + Bielle de force directe sur Axe_Noeud_Sup_D
+# v6.9.1: shaft extended from 510 to 600 mm so the outboard flywheel at
+# y=330 stays mounted (shaft now reaches y=390).
+# v6.9.2: arbre en 2 troncons (arriere y-210..-10, avant y10..390) comme un
+# vrai vilebrequin : au centre, entre les flasques, il n'y a QUE le maneton
+# excentre - la bielle oscille dans cette fenetre libre (avant : l'arbre
+# continu r16 la traversait, 12 810 mm3 a exc=0).
+arbre_exc = Part.makeCylinder(16.0, 200.0, App.Vector(0, -210.0, 0), App.Vector(0,1,0)).fuse(
+            Part.makeCylinder(16.0, 380.0, App.Vector(0, 10.0, 0), App.Vector(0,1,0)))
+flasque_exc = Part.makeCylinder(52.0, 22.0, App.Vector(0, -32.0, 0), App.Vector(0,1,0)).fuse(
+              Part.makeCylinder(52.0, 22.0, App.Vector(0,  10.0, 0), App.Vector(0,1,0)))
+maneton_exc = Part.makeCylinder(12.0, 64.0, App.Vector(0, -32.0, ECC_R), App.Vector(0,1,0))
+embrayage   = Part.makeCylinder(34.0, 28.0, App.Vector(0, 200.0, 0), App.Vector(0,1,0))
+# v6.9.2: clavettes de l'arbre excentrique pour le pignon de sortie (y233..251)
+# et le volant (y327..371) - avant, les deux pieces etaient juste "posees"
+# sur l'arbre sans liaison en rotation. Le maneton excentre (r12, y-32..+32)
+# passe dans l'oeil de la bielle, coeur entre les 2 flasques (jeu 1 mm/cote).
+clef_pignon = Part.makeBox(10.0, 18.0, 7.0, App.Vector(-5.0, 233.0, 12.0))
+clef_volant = Part.makeBox(10.0, 44.0, 7.0, App.Vector(-5.0, 327.0, 12.0))
+arbre_obj = add_part("12_Arbre_Excentrique_37_8mm", arbre_exc.fuse(flasque_exc).fuse(maneton_exc).fuse(embrayage).fuse(clef_pignon).fuse(clef_volant).removeSplitter(), pos=(X_ECC_SHAFT, 0, Z_ECC_SHAFT), color=(0.85, 0.45, 0.12))
+
+fw_rim = Part.makeCylinder(240.0, 38.0, App.Vector(0, 0, 0), App.Vector(0,1,0)).cut(
+         Part.makeCylinder(185.0, 44.0, App.Vector(0, -3.0, 0), App.Vector(0,1,0)))
+fw_hub = Part.makeCylinder(45.0, 44.0, App.Vector(0, -3.0, 0), App.Vector(0,1,0)).cut(
+         Part.makeCylinder(16.0 + SHAFT_HOLE_CLEARANCE, 60.0,
+                           App.Vector(0, -10.0, 0), App.Vector(0,1,0)))
+fw_spoke1 = Part.makeBox(420.0, 18.0, 24.0, App.Vector(-210.0, 10.0, -12.0))
+fw_spoke2 = Part.makeBox(24.0, 18.0, 420.0, App.Vector(-12.0, 10.0, -210.0))
+# v6.9.1: drill the shaft clearance through the whole fused wheel; the spokes
+# used to cross the shaft centre (14,476 mm3 overlap).
+fw = fw_rim.fuse(fw_hub).fuse(fw_spoke1).fuse(fw_spoke2)
+# v6.9.2: alesage r16,2 + rainure de clavette pour la clavette de l'arbre
+fw = fw.cut(Part.makeCylinder(16.0 + SHAFT_HOLE_CLEARANCE, 60.0,
+                              App.Vector(0, -10.0, 0), App.Vector(0,1,0))).cut(
+          Part.makeBox(10.4, 50.0, 9.0, App.Vector(-5.2, -6.0, 11.0))).removeSplitter()
+volant_obj = add_part("13_Volant_Inertie_480mm_22kg", fw, pos=(X_ECC_SHAFT, FLYWHEEL_Y, Z_ECC_SHAFT), color=(0.14, 0.16, 0.20))
+
+bielle_shape = Part.makeBox(28.0, 18.0, CONROD_L, App.Vector(-14.0, -9.0, 0.0)).fuse(
+               Part.makeCylinder(18.0, 18.0, App.Vector(0, -9.0, 0), App.Vector(0,1,0))).fuse(
+               Part.makeCylinder(20.0, 18.0, App.Vector(0, -9.0, CONROD_L), App.Vector(0,1,0))).cut(
+               Part.makeCylinder(9.2, 24.0, App.Vector(0, -12.0, 0), App.Vector(0,1,0))).cut(
+               Part.makeCylinder(12.2, 24.0, App.Vector(0, -12.0, CONROD_L), App.Vector(0,1,0))).removeSplitter()
+bielle_obj = add_part("14_Bielle_Force_Excentrique", bielle_shape, color=(0.20, 0.80, 0.45))
+
+# Parpaing agglo 20 (étape 1) : remplissage frais + bloc fini creux + pont de noyaux levé
+brique = Part.makeBox(196.0, 396.0, 190.0, App.Vector(2.0, -198.0, 550.0))
+brick_obj = add_part("Agglo_Remplissage_20cm", brique.removeSplitter(), pos=(X_COMP_L, 0.0, 0.0), color=(0.48, 0.45, 0.40))
+
+block_fini = Part.makeBox(200.0, 400.0, 200.0, App.Vector(0.0, -200.0, 550.0))
+for _cy in (-125.0, 0.0, 125.0):
+    block_fini = block_fini.cut(Part.makeBox(100.0, 100.0, 230.0, App.Vector(50.0, _cy - 50.0, 540.0)))
+block_final_obj = add_part("Agglo_Fini_20cm", block_fini.removeSplitter(), pos=(X_COMP_L, 0.0, 0.0), color=(0.78, 0.78, 0.76))
+
+_core_parts = []
+for _cy in (-125.0, 0.0, 125.0):
+    _core_parts.append(Part.makeBox(100.0, 100.0, 205.0, App.Vector(223.1, _cy - 50.0, 550.0)))
+    _core_parts.append(Part.makeBox(110.0, 110.0, 12.0, App.Vector(218.1, _cy - 55.0, 750.0)))
+_core_parts.append(Part.makeBox(30.0, 460.0, 16.0, App.Vector(258.1, -230.0, 755.0)))
+_core_parts.append(Part.makeCylinder(12.0, 390.0, App.Vector(273.1, -230.0, 670.0), App.Vector(0, 0, 1)))
+_core_parts.append(Part.makeCylinder(12.0, 390.0, App.Vector(273.1, 230.0, 670.0), App.Vector(0, 0, 1)))
+_core_parts.append(Part.makeBox(220.0, 24.0, 24.0, App.Vector(163.1, 218.0, 1043.0)))
+_core_parts.append(Part.makeCylinder(16.0, 300.0, App.Vector(123.1, 230.0, 1055.0), App.Vector(1, 0, 0)))
+pont_noyaux_obj = add_part("Pont_Noyaux_Levage", fuse(_core_parts), color=(0.35, 0.38, 0.42))
+
+# =========================================================================
+# 5. RESOLVEUR CINEMATIQUE FERME EXACT (v6.9)
+# =========================================================================
+def solve_circle_intersection(x1, z1, r1, x2, z2, r2, pick_left=True):
+    dx, dz = x2 - x1, z2 - z1
+    d = math.hypot(dx, dz)
+    d = max(abs(r1 - r2) + 1e-4, min(r1 + r2 - 1e-4, d))
+    a = (r1**2 - r2**2 + d**2) / (2.0 * d)
+    h = math.sqrt(max(0.0, r1**2 - a**2))
+    xm = x1 + a * dx / d
+    zm = z1 + a * dz / d
+    rx = -dz * (h / d)
+    rz =  dx * (h / d)
+    if pick_left:
+        return (xm - rx, zm - rz) if (xm - rx) < (xm + rx) else (xm + rx, zm + rz)
+    return (xm + rx, zm + rz) if (xm + rx) > (xm - rx) else (xm - rx, zm - rz)
+
+def place_mechanisms(ang_L, exc_deg, y_brick, vis_brick, fw_deg, ped_deg, core_lift=0.0):
+    # --- A. COTE DROIT : EXCENTRIQUE -> BIELLE DIRECTE -> ORIGAMI DROIT ---
+    rad_exc = math.radians(exc_deg)
+    x_pin_exc = X_ECC_SHAFT + ECC_R * math.sin(rad_exc)
+    z_pin_exc = Z_ECC_SHAFT + ECC_R * math.cos(rad_exc)
+    arbre_obj.Placement = App.Placement(App.Vector(X_ECC_SHAFT, 0, Z_ECC_SHAFT), App.Rotation(App.Vector(0,1,0), exc_deg))
+
+    # v6.9.2: noeud haut droit par intersection exacte des 2 cercles (bras
+    # 160 mm autour du pivot fixe, bielle 175 mm autour du maneton).
+    # Avant : formule approchee a x fixe (526,5) -> oeil de bielle decale
+    # jusqu'a ~1 mm du maneton hors position verrouillee.
+    x_node_fix, z_node_fix = solve_circle_intersection(
+        X_APPUI_R, Z_AXIS, L_ARM, x_pin_exc, z_pin_exc, CONROD_L, pick_left=True)
+    dxR = X_APPUI_R - x_node_fix
+    dzR = z_node_fix - Z_AXIS
+    ang_R = math.degrees(math.atan2(dzR, dxR))
+    radR = math.radians(ang_R)
+
+    xPivR = X_APPUI_R - 2.0 * dxR
+    xNodeR = xPivR + dxR
+    zNodeTopR = Z_AXIS + dzR
+    zNodeBotR = Z_AXIS - dzR
+
+    tilt_bielle = math.degrees(math.atan2(x_pin_exc - xNodeR, z_pin_exc - zNodeTopR))
+    bielle_obj.Placement = App.Placement(App.Vector(xNodeR, 0, zNodeTopR), App.Rotation(App.Vector(0,1,0), tilt_bielle))
+
+    xR = xPivR - 45.0
+    p_right.Placement.Base = App.Vector(xR, 0.0, 0.0)
+    axe_top_R.Placement.Base = App.Vector(xNodeR, 0.0, zNodeTopR)
+    axe_bot_R.Placement.Base = App.Vector(xNodeR, 0.0, zNodeBotR)
+
+    for idx in (1, 2):
+        ptsR = [
+            (xPivR, origami_facet_y(idx, 1), Z_AXIS, -ang_R),
+            (xNodeR, origami_facet_y(idx, 2), zNodeTopR, ang_R),
+            (xPivR, origami_facet_y(idx, 3), Z_AXIS, ang_R),
+            (xNodeR, origami_facet_y(idx, 4), zNodeBotR, -ang_R)
+        ]
+        for j, (px, py, pz, ra) in enumerate(ptsR, 1):
+            arms_R[(idx, j)].Placement = App.Placement(App.Vector(px, py, pz), App.Rotation(App.Vector(0,1,0), ra))
+
+    # --- B. COTE GAUCHE (MODULE 1) : LEVIER FOURCHE -> LOSANGE GAUCHE ---
+    radL = math.radians(ang_L)
+    dxL, dzL = L_ARM * math.cos(radL), L_ARM * math.sin(radL)
+    xPivL = X_APPUI_L + 2.0 * dxL
+    xL = xPivL + 100.0
+    p_left.Placement.Base = App.Vector(xL, 0.0, 0.0)
+
+    xNodeL = X_APPUI_L + dxL
+    zNodeTopL = Z_AXIS + dzL
+    zNodeBotL = Z_AXIS - dzL
+
+    axe_top_L.Placement.Base = App.Vector(xNodeL, 0.0, zNodeTopL)
+    ratio_L = (ang_L - ANG_LOCK) / (ANG_RETRACT_L - ANG_LOCK)
+    lev_tilt = -32.0 * (1.0 - ratio_L)
+    levier_direct.Placement = App.Placement(App.Vector(xNodeL, 0.0, zNodeTopL), App.Rotation(App.Vector(0,1,0), lev_tilt))
+
+    for idx in (1, 2):
+        ptsL = [
+            (X_APPUI_L, origami_facet_y(idx, 1), Z_AXIS, -ang_L),
+            (xNodeL, origami_facet_y(idx, 2), zNodeTopL, ang_L),
+            (X_APPUI_L, origami_facet_y(idx, 3), Z_AXIS, ang_L),
+            (xNodeL, origami_facet_y(idx, 4), zNodeBotL, -ang_L)
+        ]
+        for j, (px, py, pz, ra) in enumerate(ptsL, 1):
+            arms_L[(idx, j)].Placement = App.Placement(App.Vector(px, py, pz), App.Rotation(App.Vector(0,1,0), ra))
+
+    # --- C. PEDALE <-> TRINGLE <-> MULTIPLICATEUR 1:8.03 <-> VOLANT 480 mm ---
+    pedale_obj.Placement = App.Placement(App.Vector(X_PED_PIVOT, 0.0, Z_PED_PIVOT), App.Rotation(App.Vector(0,1,0), ped_deg))
+    rad_ped = math.radians(ped_deg)
+    x_ped_att = X_PED_PIVOT - R_PED_PIN * math.cos(rad_ped)
+    z_ped_att = Z_PED_PIVOT + R_PED_PIN * math.sin(rad_ped)
+
+    x_clk_att, z_clk_att = solve_circle_intersection(X_IN_SHAFT, Z_IN_SHAFT, R_IN_CRANK, x_ped_att, z_ped_att, L_PED_ROD, pick_left=True)
+    ang_clk = math.degrees(math.atan2(x_clk_att - X_IN_SHAFT, z_clk_att - Z_IN_SHAFT))
+    cliquet_obj.Placement = App.Placement(App.Vector(X_IN_SHAFT, 297.0, Z_IN_SHAFT), App.Rotation(App.Vector(0,1,0), ang_clk))
+
+    tilt_tringle = math.degrees(math.atan2(x_clk_att - x_ped_att, z_clk_att - z_ped_att))
+    tringle_obj.Placement = App.Placement(App.Vector(x_ped_att, 297.0, z_ped_att), App.Rotation(App.Vector(0,1,0), tilt_tringle))
+
+    # v6.9.2: UN SEUL maitre de rotation, l'angle excentrique exc_deg.
+    # Avant, le volant et le pignon de sortie tournaient a fw_deg (vitesse
+    # independante) pendant que l'arbre tournait a exc_deg : le volant
+    # n'etait visiblement pas entraine par l'arbre sur lequel il est monte.
+    # Chaine : sortie (exc) -> intermediaire (-exc/2,833) -> entree
+    # (+exc/8,028) ; chaque engrenage externe inverse le sens, donc l'entree
+    # tourne dans le meme sens que la sortie. fw_deg est conserve pour
+    # compatibilite des scripts d'appel mais n'est plus utilise.
+    phi_ecc = exc_deg
+    phi_int = -exc_deg / RATIO_ST2 + PHI_INT
+    phi_in = exc_deg / RATIO_TOT + PHI_IN
+    gear1_obj.Placement = App.Placement(App.Vector(X_IN_SHAFT, 218.0, Z_IN_SHAFT), App.Rotation(App.Vector(0,1,0), phi_in))
+    ratchet_obj.Placement = App.Placement(App.Vector(X_IN_SHAFT, 277.0, Z_IN_SHAFT), App.Rotation(App.Vector(0,1,0), phi_in))
+    gear23_obj.Placement = App.Placement(App.Vector(X_INT_SHAFT, 218.0, Z_INT_SHAFT), App.Rotation(App.Vector(0,1,0), phi_int))
+    gear4_obj.Placement = App.Placement(App.Vector(X_ECC_SHAFT, 242.0, Z_ECC_SHAFT), App.Rotation(App.Vector(0,1,0), phi_ecc))
+    volant_obj.Placement = App.Placement(App.Vector(X_ECC_SHAFT, FLYWHEEL_Y, Z_ECC_SHAFT), App.Rotation(App.Vector(0,1,0), phi_ecc))
+    # Cliquet pivotant : axe solidaire du bras (repere PAWL_LOCAL tourne de
+    # ang_clk), corps oriente vers la dent du rochet (79,5 deg dans le repere
+    # du bras) + soulevement cyclique quand il glisse sur les dents au retour.
+    _ca = math.radians(ang_clk)
+    _px, _pz = PAWL_LOCAL
+    pawl_x = X_IN_SHAFT + _px * math.cos(_ca) + _pz * math.sin(_ca)
+    pawl_z = Z_IN_SHAFT - _px * math.sin(_ca) + _pz * math.cos(_ca)
+    _phase = ((phi_in - ang_clk) % (360.0 / 24.0)) / (360.0 / 24.0)
+    # soulevement NEGATIF : la pointe sort de la denture (r~35) au retour,
+    # puis retombe dans un creux a chaque pas de rochet (phase en dents de scie)
+    pawl_obj.Placement = App.Placement(App.Vector(pawl_x, 277.0, pawl_z),
+                                       App.Rotation(App.Vector(0,1,0), ang_clk + 79.5 - 12.0 * _phase))
+
+    brick_obj.Placement.Base = App.Vector(X_COMP_L, y_brick, 0.0)
+    vo = getattr(brick_obj, "ViewObject", None)
+    if vo is not None:
+        try:
+            vo.Visibility = vis_brick
+        except Exception:
+            pass
+    # v13 agglo : pont de noyaux levé au démoulage + bloc fini creux visible ensuite
+    pont_noyaux_obj.Placement.Base = App.Vector(0.0, 0.0, core_lift)
+    block_final_obj.Placement.Base = App.Vector(X_COMP_L, y_brick, 0.0)
+    vo2 = getattr(block_final_obj, "ViewObject", None)
+    if vo2 is not None:
+        try:
+            vo2.Visibility = core_lift > 5.0
+        except Exception:
+            pass
+
+# Placement initial & Export STEP complet v6.9
+place_mechanisms(ANG_LOCK, 180.0, 0.0, True, 0.0, 0.0)
+doc.recompute()
+Import.export(objs, STEP_OUT)
+print(f"=== EXPORT STEP v6.9 TERMINE : {STEP_OUT} ===")
+
+if SAVE_FCSTD:
+    fcstd_out = os.path.splitext(STEP_OUT)[0] + ".FCStd"
+    doc.saveAs(fcstd_out)
+    print(f"=== FCSTD SAUVEGARDE : {fcstd_out} ===")
+
+v1 = appui_G_obj.Shape.common(levier_direct.Shape).Volume
+v2 = p_left.Shape.common(p_right.Shape).Volume
+print(f"AUDIT COLLISION v6.9 -> Appui_G/Levier: {v1:.3f} mm3 | PistonG/PistonD: {v2:.3f} mm3")
+
+if ANIMATE and App.GuiUp and Gui is not None:
+    try:
+        Gui.activeDocument().activeView().viewIsometric()
+        Gui.activeDocument().activeView().fitAll()
+    except Exception:
+        pass
+
+# =========================================================================
+# 6. SIMULATION TEMPS REEL DU CYCLE COMPLET
+# =========================================================================
+state = {"t": 0.0, "fw": 0.0}
+def smoothstep(p):
+    p = max(0.0, min(1.0, p))
+    return 0.5 - 0.5 * math.cos(math.pi * p)
+
+def step_v69():
+    try:
+        t = state["t"]
+        state["t"] = (t + 0.010) % 1.0
+        state["fw"] = (state["fw"] + 32.0) % 3600.0
+        core_lift = 0.0
+
+        if t < 0.24:
+            # v6.9.2: la pedale POMPE (2 courses) et entraine reellement la
+            # chaine : l'excentrique avance de 0 a 36 deg pendant les coups
+            # de pedale (le volant monte en rotation), puis l'inertie prend
+            # le relais. Avant : pedale pompee avec excentrique bloque a 0.
+            p = t / 0.24
+            angL = ANG_LOCK
+            exc_deg = 36.0 * smoothstep(p)
+            yB, visB = 0.0, False
+            ped = -25.0 * abs(math.sin(p * 4.0 * math.pi))
+        elif t < 0.54:
+            p = smoothstep((t - 0.24) / 0.30)
+            angL = ANG_LOCK
+            exc_deg = 36.0 + p * 144.0
+            yB, visB = 0.0, (p > 0.72)
+            ped = -18.0 * math.sin(p * math.pi)
+        elif t < 0.76:
+            p = smoothstep((t - 0.54) / 0.22)
+            exc_deg = 180.0 + min(1.0, p * 1.8) * 60.0
+            angL = ANG_LOCK + p * (ANG_RETRACT_L - ANG_LOCK)
+            yB, visB, ped = 0.0, True, 0.0
+        elif t < 0.90:
+            exc_deg = 240.0
+            angL = ANG_RETRACT_L
+            if t < 0.83:  # d'abord lever les noyaux hors du bloc
+                core_lift = 230.0 * smoothstep((t - 0.76) / 0.07)
+                yB, visB, ped = 0.0, True, 0.0
+            else:         # ensuite sortir la palette + le bloc
+                p = smoothstep((t - 0.83) / 0.07)
+                core_lift = 230.0
+                yB, visB, ped = -335.0 * p, True, 0.0
+        else:
+            p = smoothstep((t - 0.90) / 0.10)
+            exc_deg = 240.0 + p * 120.0
+            angL = ANG_RETRACT_L - p * (ANG_RETRACT_L - ANG_LOCK)
+            yB, visB, ped = -335.0, (p < 0.35), 0.0
+            core_lift = 230.0 * (1.0 - p)
+
+        place_mechanisms(angL, exc_deg, yB, visB, exc_deg, ped, core_lift)
+        doc.recompute()
+        if Gui is not None:
+            try:
+                Gui.updateGui()
+            except Exception:
+                pass
+    except Exception as e:
+        App._v69_timer.stop()
+        print("Arret animation v6.9:", e)
+
+if ANIMATE and App.GuiUp and Gui is not None and QtCore is not None:
+    if hasattr(App, "_v69_timer"):
+        App._v69_timer.stop()
+    App._v69_step = step_v69
+    App._v69_timer = QtCore.QTimer(Gui.getMainWindow())
+    App._v69_timer.timeout.connect(App._v69_step)
+    App._v69_timer.start(35)
+    print("SIMULATION v6.9 (ARCHITECTURE PROPRE + EXPORT STEP NOMME) DEMARREE !")
+else:
+    print("Mode headless / animation desactivee (build + export OK).")
