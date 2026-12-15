@@ -11,6 +11,11 @@ This workspace is set up for a **programmatic machine-design pipeline**:
 The current machine script is:
 - `05_Press_Lego_v6_9_Clean_FreeCAD.txt` (FreeCAD macro/script, mm units)
 
+**Rollback note (Dec 2026):** the reference machine is back to the **v6 origami press**
+(diamond linkages, pistons, cassette — v6.9.2 state, commit `21b227a`). The agglo
+experiments v7–v12 (`06_…` to `11_…` numbered scripts) are kept in the repo as
+archived experiments, not mainline; evolution will resume from the v6 origami core.
+
 ## Project layout
 
 ```text
