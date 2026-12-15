@@ -229,7 +229,7 @@ no cut gears. A 16 s loop shows the full cycle in clearly separated stages: the 
 box front panel and the mould front wall are transparent so the concrete transfer
 (heap lowering into the mould, three layers appearing) is visible at 3.2–5.2 s.
 
-### Agglo origami press v11 (current build, back to the diamonds)
+### Agglo origami press v11 (archived experiment — mainline is back to v6 above)
 
 `12_Press_Agglo_Origami_v11_FreeCAD.py` returns to the original origami system,
 stripped to the bone: two horizontal **diamond linkages** (160 mm bolted flat
