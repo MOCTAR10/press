@@ -237,12 +237,20 @@ front/back walls, 3 cores on a lift bridge), flat piston faces, diamond supports
 moved out to ±580 mm with the original 160 mm facets unchanged, and a lengthened
 frame. Transmission, lever and animation cycle are untouched.
 
+`14_Press_Agglo20_Horizontal_v14_FreeCAD.py` is step 1b: the lift bridge and its
+guides are gone. The **mould is formed between the two pistons** (horizontal system,
+as in v6): the 3 cores are carried by the **left piston** and withdraw when it
+retracts (left retract angle raised to 75°), material **descends from a fixed top
+hopper** into the cavity, the right piston presses and forms the block, and the
+exit wall hinges open at the bottom to let the block slide out. Transmission and
+animation cycle otherwise untouched.
+
 ```powershell
-& "C:\Program Files\FreeCAD 26.3\bin\freecad.exe" 13_Press_Agglo20_FromV6_FreeCAD.py
-& "C:\Program Files\FreeCAD 26.3\bin\FreeCADCmd.exe" 13_Press_Agglo20_FromV6_FreeCAD.py
+& "C:\Program Files\FreeCAD 26.3\bin\freecad.exe" 14_Press_Agglo20_Horizontal_v14_FreeCAD.py
+& "C:\Program Files\FreeCAD 26.3\bin\FreeCADCmd.exe" 14_Press_Agglo20_Horizontal_v14_FreeCAD.py
 ```
 
-Step 2 (next): pistons/table adaptation checks and the under-mould vibrating table.
+Next step: under-mould vibrating table (MVSI 15/400 centred below) and piston checks.
 
 ### Agglo origami press v11 (archived experiment — mainline is back to v6 above)
 
