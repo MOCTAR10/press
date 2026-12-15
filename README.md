@@ -250,7 +250,14 @@ animation cycle otherwise untouched.
 & "C:\Program Files\FreeCAD 26.3\bin\FreeCADCmd.exe" 14_Press_Agglo20_Horizontal_v14_FreeCAD.py
 ```
 
-Next step: under-mould vibrating table (MVSI 15/400 centred below) and piston checks.
+`15_Press_Agglo20_SimpleMould_v15_FreeCAD.py` is step 1c: the hinged exit wall and
+the fixed hopper are gone too. The mould is simply **the space between the two
+pistons**, closed at the back by the chassis rear flange itself and open at the
+front (exit window cut in the front flange); material falls from above by gravity
+(no hopper structure), the right piston presses it against the left piston + cores,
+the left piston retracts to withdraw the cores, and the block slides out the front
+window onto the tray. Next step: under-mould vibrating table (MVSI 15/400 centred
+below) and piston checks.
 
 ### Agglo origami press v11 (archived experiment — mainline is back to v6 above)
 
