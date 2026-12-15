@@ -224,24 +224,21 @@ no cut gears. A 16 s loop shows the full cycle in clearly separated stages: the 
 box front panel and the mould front wall are transparent so the concrete transfer
 (heap lowering into the mould, three layers appearing) is visible at 3.2–5.2 s.
 
-### Agglo origami press v11 (current build, rollback)
+### Agglo minimal press v12 (current build, stripped rollback)
 
-`10_Press_Agglo_Origami_v11_FreeCAD.py` goes back to the original origami system,
-stripped to the bone: two horizontal **diamond linkages** (bolted flat facets,
-front/back planes) whose pistons squeeze a single hollow block
-(400×150×200, inserts 10/15/20 in `configs/machine.yaml` → `agglo_gabon`) from both
-sides. One gesture only: the operator pulls the long fork lever, a bar linking the
-upper diamond nodes synchronises both sides, sandows return the mechanism. The
-mould + cores lift off the finished block; the pallet exits on rails. Suspended
-vibrating table with parametric Italvibras **MVSI 15/400-S02** (344×167×203 mm,
-4,04 kN, 300 W) under the mould, local mixer drum behind the machine tips and
-pours directly into the mould (visible stream, three layers appearing through the
-transparent front wall). No feed box, gearbox, flywheel, belt drive, cams, pedal,
-slab or electronics. 20 s animated cycle, 65 objects (facet planes included).
+`11_Press_Agglo_Minimal_v12_FreeCAD.py` is the bare-minimum machine: two origami
+**diamond linkages in a single plane** (8 bolted flat facets) whose pistons squeeze
+one hollow block (400×150×200, inserts 10/15/20 in `configs/machine.yaml` →
+`agglo_gabon`) from both sides; one long operator lever on the right upper node plus
+a bar linking the upper nodes; mould + cores lift off by hand; suspended vibrating
+table with parametric Italvibras **MVSI 15/400-S02** (344×167×203 mm, 4,04 kN, 300 W);
+filling by wheelbarrow bucket trips (3 visible scoops, layers appearing through the
+transparent mould front wall). No feed box, gearbox, flywheel, belt drive, cams,
+pedal, mixer, slab or electronics. 18 s animated cycle, 33 objects.
 
 ```powershell
-& "C:\Program Files\FreeCAD 26.3\bin\freecad.exe" 10_Press_Agglo_Origami_v11_FreeCAD.py
-& "C:\Program Files\FreeCAD 26.3\bin\FreeCADCmd.exe" 10_Press_Agglo_Origami_v11_FreeCAD.py
+& "C:\Program Files\FreeCAD 26.3\bin\freecad.exe" 11_Press_Agglo_Minimal_v12_FreeCAD.py
+& "C:\Program Files\FreeCAD 26.3\bin\FreeCADCmd.exe" 11_Press_Agglo_Minimal_v12_FreeCAD.py
 ```
 
 The v7–v10 files are kept as experiments in the repo history.
