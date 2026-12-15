@@ -267,30 +267,43 @@ def make_ratchet_wheel(n_teeth=24, width=18.0, bore_r=12.0):
     keyway = Part.makeBox(8.4, width + 2.0, 7.0, App.Vector(-4.2, -width/2.0 - 1.0, 9.0))
     return wheel.cut(keyway)
 
-# =========================================================================
-# 2. CHASSIS MONOCOQUE, PALIERS, BUTEES POINT MORT 2.50° & TIRANTS M20
-# =========================================================================
-# v17 : les flancs pleins sont supprimés. Deux portails aux positions des appuis
-# (montants + traverses haute/médiane/basse), reliés par les 4 tirants M20
-# existants qui relient déjà les plaques d'appui. Boucle de force fermée :
-# poussée des pistons -> portails -> tirants en traction -> plaques.
-_PORT = []
-for _px in (X_APPUI_L, X_APPUI_R):
-    for _py in (-280, 280):
-        _PORT.append(B(110, 110, 20, _px - 55, _py - 55, 0))
-        _PORT.append(B(50, 50, 1020, _px - 25, _py - 25, 0))
-    _PORT.append(B(50, 610, 60, _px - 25, -305, 980))
-    _PORT.append(B(50, 610, 190, _px - 25, -305, 370))
-    _PORT.append(B(50, 610, 40, _px - 25, -305, 200))
-# paliers de l'arbre excentrique sur montants propres (y=±225, x=528, z=870)
-for _sy in (-225, 225):
-    _PORT.append(B(50, 50, 870, 503, _sy - 25, 0))
-    _PORT.append(C(32, 16, 528, _sy - 8, 870, 0, 1, 0).cut(C(16.2, 22, 528, _sy - 11, 870, 0, 1, 0)))
-# poutres de guidage des tiges de pistons (4 tiges symétriques par piston)
+for side, y_flanc in [("01_Chassis_Flanc_Arriere", 225.0), ("01_Chassis_Flanc_Avant", -225.0)]:
+    body = Part.makeBox(1060.0, 8.0, 435.0, App.Vector(-280.0, -4.0, 480.0))
+    cut1 = Part.makeBox(200.0, 24.0, 190.0, App.Vector(-130.0, -12.0, 555.0))
+    cut2 = Part.makeBox(160.0, 24.0, 180.0, App.Vector(520.0, -12.0, 540.0))
+    leg_l = Part.makeBox(80.0, 8.0, 480.0, App.Vector(-210.0, -4.0, 0.0))
+    leg_r = Part.makeBox(80.0, 8.0, 480.0, App.Vector(680.0, -4.0, 0.0))
+    brace = Part.makeBox(980.0, 8.0, 45.0, App.Vector(-200.0, -4.0, 140.0))
+    # v6.9.1: cut the eccentric shaft hole through the flange body itself.
+    # Previously only the fused palier was drilled, so the shaft intersected
+    # the solid plate (6,434 mm3 per flange).
+    cut3 = Part.makeCylinder(16.0 + SHAFT_HOLE_CLEARANCE, 30.0,
+                             App.Vector(X_ECC_SHAFT, -15.0, Z_ECC_SHAFT), App.Vector(0,1,0))
+    slot_out = Part.makeBox(200.0, 24.0, 14.0, App.Vector(173.0, -12.0, 541.0))
+    # v6.9.2: trou r10,2 pour l'axe de pivot de pedale dans la traverse (brace)
+    cut_ped_pivot = Part.makeCylinder(10.2, 30.0,
+                                      App.Vector(X_PED_PIVOT, -15.0, Z_PED_PIVOT), App.Vector(0,1,0))
+    # cut_ped_pivot APRES la traverse : sinon la traverse soudee rebouche le trou
+    flanc = body.cut(cut1).cut(cut2).cut(cut3).cut(slot_out).fuse(leg_l).fuse(leg_r).fuse(brace).cut(cut_ped_pivot)
+    # v15 : fenêtre de sortie du bloc dans le flanc avant (le bloc glisse dehors)
+    if "Avant" in side:
+        flanc = flanc.cut(Part.makeBox(270.0, 24.0, 220.0, App.Vector(143.0, -12.0, 540.0)))
+    # v6.9.1: bearing shortened to 16 mm so it stops at the gearbox housing
+    # face (y=194) instead of intersecting it (9,570 mm3 on the rear flange).
+    palier = Part.makeCylinder(32.0, 16.0, App.Vector(X_ECC_SHAFT, -8.0, Z_ECC_SHAFT), App.Vector(0,1,0)).cut(
+             Part.makeCylinder(16.2, 22.0, App.Vector(X_ECC_SHAFT, -11.0, Z_ECC_SHAFT), App.Vector(0,1,0)))
+    add_part(side, flanc.fuse(palier), pos=(0, y_flanc, 0), color=(0.18, 0.21, 0.26), transp=(78 if "Avant" in side else 15))
+
+# poutres de guidage des 4 tiges de pistons, accrochées aux flancs
+_GB = []
 for _gy in (-150, 150):
-    _PORT.append(B(985, 28, 30, X_APPUI_L, _gy - 14, 530))
-    _PORT.append(B(985, 28, 30, X_APPUI_L, _gy - 14, 370))
-add_part("01_Portails_Chassis", Part.makeCompound(_PORT), color=(0.18, 0.21, 0.26))
+    for _gz in (370, 530):
+        _GB.append(B(985, 28, 30, X_APPUI_L, _gy - 14, _gz))
+        for _bx in (X_APPUI_L, X_APPUI_R):
+            _by0 = 164 if _gy > 0 else -221
+            _GB.append(B(30, 57, 30, _bx - 15, _by0, _gz))
+add_part("Guides_Pistons_Poutres", Part.makeCompound(_GB), color=(0.30, 0.34, 0.42))
+
 
 for idx, (ty, tz) in enumerate(TIE_RODS, 1):
     rod = Part.makeCylinder(10.0, 1120.0, App.Vector(-320.0, ty, tz), App.Vector(1,0,0))
