@@ -256,8 +256,14 @@ pistons**, closed at the back by the chassis rear flange itself and open at the
 front (exit window cut in the front flange); material falls from above by gravity
 (no hopper structure), the right piston presses it against the left piston + cores,
 the left piston retracts to withdraw the cores, and the block slides out the front
-window onto the tray. Next step: under-mould vibrating table (MVSI 15/400 centred
-below) and piston checks.
+window onto the tray.
+
+`16_Press_Agglo20_PistonWalls_v16_FreeCAD.py` is step 1d: the two mould side walls
+(200 mm) are **carried by the left piston** together with its cores — they close the
+mould fully at lock and withdraw with it on retract (237 mm travel, 37 mm clear).
+Both chassis flanges are widened to ±225 mm and the block is recentred on Y=0:
+piston/flange overlaps measure **0.0 mm³** front and back at lock/mid/open poses.
+Next step: under-mould vibrating table (MVSI 15/400 centred below) and piston checks.
 
 ### Agglo origami press v11 (archived experiment — mainline is back to v6 above)
 
