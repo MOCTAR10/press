@@ -330,6 +330,30 @@ unchanged: centred MVSI vibrating table under the station, then dosage trials
 prototype treadle effort/energy margins (foot work ≈540 J vs ~470 J estimated
 compaction work) must be confirmed on the bench.
 
+`24_Press_Agglo20_VBelt_v24_FreeCAD.py` is step 1j: three corrections audited by
+calculation and overlap probes. (1) **Belt**: the flat conveyor belt is not
+sourced in Gabon, replaced by **two standard A-section V-belts** (drum Ø90
+double groove → flywheel Ø480 rim groove, ratio 480/90 = 5.33; second groove
+→ Ø480 pulley on a second eccentric shaft; standard A73/A85 lengths absorbed
+by the sliding bearing pedestals; belt tension ~740 N per belt instead of
+~3.9 kN flat). Canonical input centre moves to (528, 435), treadle rod to
+360 mm (platform lowest point 69 mm). (2) **Top pressure**: the passive lid on
+the right piston is replaced by a **vertical origami press head** — portal
+frame, 4 guide rods, guided platen shoe (200×420) driven by the second
+eccentric in the same phase as the horizontal diamond, compressing the heaped
+fill (washed to Z=771) down to 750 at lock: direct, uniform top pressure
+instead of the ~0.35× lateral pressure a passive lid sees. (3) **Reinforcements**:
+external vertical ribs on both mould side walls (lateral pressure would yield
+the plain 10 mm walls), left lock stop shimmed to 1 mm, and a **166° index
+peg on the flywheel** with a fixed pointer (the horizontal advantage peaks
+near 166°; treadling past it only spikes force). Overlap probes measure
+**0.000 mm³** at 11 poses including intermediate treadle/head angles; the
+probe caught and fixed a connecting-rod/shaft interference (second eccentric
+shaft split in two, like the main one) and a pointer/peg clash. Next step
+unchanged: prototype measurements (tamped mass ≥13.3 kg target, treadle
+effort, block density/strength ≥3 MPa at 28 days), then the centred MVSI
+vibrating table if density still falls short at the weak corner.
+
 ### Agglo origami press v11 (archived experiment — mainline is back to v6 above)
 
 `12_Press_Agglo_Origami_v11_FreeCAD.py` returns to the original origami system,
